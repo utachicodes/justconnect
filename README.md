@@ -9,8 +9,6 @@
 
 Remote control for any AI coding agent. Run a small bridge next to your agent, pair a device with a six-digit code, and drive the session from a browser anywhere.
 
-Live web client: <https://justconnect.utachi.website>
-
 ```text
   browser / PWA            cloud relay              your machine
  +----------------+      +----------------+      +----------------------+
