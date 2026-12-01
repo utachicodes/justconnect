@@ -43,7 +43,7 @@ export function loadOrCreateConfig(args: Record<string, string | boolean>): Brid
   }
 
   const savedOptions = saved.options ?? {};
-  const optionKeys = ["server", "dir", "command", "name", "model", "cwd", "timeout", "extra-args"];
+  const optionKeys = ["server", "dir", "command", "name", "model", "cwd", "timeout", "extra-args", "password"];
   const options: Record<string, string> = { ...savedOptions };
   for (const key of optionKeys) {
     const value = stringValue(args[key]);

@@ -34,6 +34,7 @@ export class BridgeEngine {
   private ws?: WebSocket;
   private stopped = false;
   private readonly backoff = createBackoff({ baseMs: 1000, maxMs: 30_000 });
+  private readonly hydratedSessions = new Set<string>();
 
   constructor(private readonly options: BridgeEngineOptions) {}
 
@@ -79,6 +80,23 @@ export class BridgeEngine {
     const selected = sessions.find((session) => session.id === this.options.config.options.sessionID);
     if (selected) this.state = selectSession(this.state, selected.id);
     else if (sessions[0]) this.state = selectSession(this.state, sessions[0].id);
+    await this.loadHistory(this.state.selectedSessionID);
+  }
+
+  /** Replay a session's transcript once; later updates arrive as events. */
+  private async loadHistory(sessionID: string | null): Promise<void> {
+    const { adapter } = this.options;
+    if (!sessionID || this.hydratedSessions.has(sessionID)) return;
+    if (!adapter.capabilities.history) return;
+    this.hydratedSessions.add(sessionID);
+    try {
+      for (const message of await adapter.listMessages(sessionID)) {
+        this.emit("message.upsert", { message });
+      }
+    } catch (cause) {
+      this.hydratedSessions.delete(sessionID);
+      this.log("warn", `Could not load history for ${sessionID}`, String(cause));
+    }
   }
 
   private async connectLoop(): Promise<void> {
@@ -205,6 +223,7 @@ export class BridgeEngine {
       }
       case "session.select":
         this.state = selectSession(this.state, p.sessionID);
+        await this.loadHistory(p.sessionID);
         return { ok: true };
       case "message.send": {
         let sessionID = p.sessionID ?? this.state.selectedSessionID ?? undefined;

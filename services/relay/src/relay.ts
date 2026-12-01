@@ -192,7 +192,13 @@ export function createRelay(options: RelayOptions): RelayInstance {
 
       if (client.role === null) {
         if (envelope.t === "bridge.hello") {
-          const { room } = registry.registerBridge(envelope.code, envelope.token, envelope.agent);
+          let room;
+          try {
+            ({ room } = registry.registerBridge(envelope.code, envelope.token, envelope.agent));
+          } catch (cause) {
+            error(ws, cause instanceof Error ? cause.message : "Bridge registration failed.");
+            return;
+          }
           registry.attachBridge(room, ws);
           client.role = "bridge";
           client.room = room;

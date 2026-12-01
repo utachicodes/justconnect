@@ -20,6 +20,7 @@ Options:
   --relay <url>      Relay WebSocket URL (default ws://localhost:8787/ws)
   --code <6digits>   Reuse a specific pairing code
   --server <url>     OpenCode server URL (default http://127.0.0.1:4096)
+  --password <pw>    OpenCode v2 server password (or OPENCODE_SERVER_PASSWORD)
   --dir <path>       Working directory for CLI adapters
   --command <cmd>    Override the command for the generic CLI adapter
   --name <name>      Label shown for the agent
@@ -37,6 +38,7 @@ async function makeAdapter(): Promise<Adapter> {
   if (name === "opencode") {
     return new OpenCodeAdapter({
       ...(config.options.server ? { serverURL: config.options.server } : {}),
+      ...(config.options.password ? { password: config.options.password } : {}),
       ...(cwd ? { directory: cwd } : {}),
     });
   }

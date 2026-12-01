@@ -115,4 +115,31 @@ describe("relay WebSocket flow", () => {
     expect(result.t).toBe("result");
     if (result.t === "result") expect(result.result.ok).toBe(true);
   });
+
+  it("rejects an invalid bridge token without taking the relay down", async () => {
+    const relay = createRelay({
+      port: 0,
+      host: "127.0.0.1",
+      codeTTLms: 60_000,
+      resumeGraceMs: 60_000,
+      maxReplay: 100,
+      maxViewers: 4,
+    });
+    instances.push(relay);
+    await relay.listen();
+    const address = relay.server.address();
+    if (!address || typeof address === "string") throw new Error("No TCP address");
+    const url = `ws://127.0.0.1:${address.port}/ws`;
+
+    const bad = connect(url);
+    await new Promise<void>((resolve) => bad.once("open", resolve));
+    const errorPromise = next(bad, (e) => e.t === "error");
+    bad.send(JSON.stringify({ t: "bridge.hello", code: "123456", token: "short", agent }));
+    expect((await errorPromise).t).toBe("error");
+
+    // The relay is still serving: a valid hello on the same socket succeeds.
+    const ackPromise = next(bad, (e) => e.t === "bridge.ack");
+    bad.send(JSON.stringify({ t: "bridge.hello", code: "123456", token, agent }));
+    expect((await ackPromise).t).toBe("bridge.ack");
+  });
 });

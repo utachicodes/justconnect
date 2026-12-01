@@ -40,6 +40,16 @@ pnpm dev:web
 
 The bridge prints a code such as `482915`. Open <http://localhost:5173>, enter it, and the device is paired. Codes expire after 15 minutes. The browser keeps a resume token so reloads and network drops reconnect automatically.
 
+OpenCode v2 (`opencode serve`) requires HTTP basic auth. The adapter detects the API version on start; for v2 pass the server password the CLI prints on boot:
+
+```bash
+OPENCODE_SERVER_PASSWORD=... justconnect --relay wss://jc-relay.utachi.website/ws --adapter opencode
+# or
+justconnect --relay ... --adapter opencode --password ...
+```
+
+OpenCode v2 replaced questions with forms, which the adapter does not map yet; permissions are supported.
+
 To try the full flow without installing an agent, use the generic CLI adapter. It echoes stdin and is useful for smoke tests.
 
 ```bash
