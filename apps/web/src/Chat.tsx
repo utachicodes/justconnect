@@ -1,0 +1,192 @@
+import { useMemo, useState } from "react";
+import type { Session } from "@justconnect/core";
+import { Composer } from "./Composer.js";
+import { Icon } from "./icons.js";
+import { MessageList } from "./MessageList.js";
+import type { JustConnect } from "./useJustConnect.js";
+
+type Sheet = "model" | "settings" | "debug" | null;
+
+const statusLabel = (jc: JustConnect): string => {
+  if (jc.bridgeOffline) return "Agent offline";
+  if (jc.status !== "connected") return jc.status;
+  return jc.state.selectedSessionID
+    ? jc.state.sessionStates[jc.state.selectedSessionID]?.status ?? "idle"
+    : "ready";
+};
+
+export function Chat({ jc }: { jc: JustConnect }) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [search, setSearch] = useState("");
+  const [model, setModel] = useState<{ id: string; provider: string } | null>(null);
+
+  const sessions = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return jc.state.sessions;
+    return jc.state.sessions.filter(
+      (session) =>
+        session.title.toLowerCase().includes(query) ||
+        (session.directory ?? "").toLowerCase().includes(query),
+    );
+  }, [jc.state.sessions, search]);
+
+  const selected = jc.state.sessions.find((session) => session.id === jc.state.selectedSessionID);
+  const modelName = model?.id ?? "Model";
+
+  const select = (session: Session) => {
+    setSidebarOpen(false);
+    jc.selectSession(session.id);
+  };
+
+  return (
+    <div className="chat-shell">
+      <aside className={`sidebar ${sidebarOpen ? "open" : ""}`}>
+        <div className="sidebar-header">
+          <div className="brand small-brand">
+            <div className="brand-mark"><Icon name="link" size={18} /></div>
+            <span>justconnect</span>
+          </div>
+          <button className="icon-button" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}>
+            <Icon name="x" size={18} />
+          </button>
+        </div>
+        <div className="sidebar-search">
+          <Icon name="search" size={16} />
+          <input placeholder="Search sessions" value={search} onChange={(event) => setSearch(event.target.value)} />
+        </div>
+        <div className="session-list">
+          {sessions.length === 0 && <p className="muted sidebar-empty">No sessions yet.</p>}
+          {sessions.map((session) => (
+            <div
+              key={session.id}
+              className={`session-row ${session.id === jc.state.selectedSessionID ? "selected" : ""}`}
+              onClick={() => select(session)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(event) => event.key === "Enter" && select(session)}
+            >
+              <span className={`status-dot ${session.status}`} />
+              <span className="session-copy">
+                <strong>{session.title}</strong>
+                {session.directory && <small>{session.directory}</small>}
+              </span>
+              <button
+                className="icon-button small"
+                aria-label="Archive session"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void jc.sendCommand("session.archive", { sessionID: session.id }).catch(() => undefined);
+                }}
+              >
+                <Icon name="trash" size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="sidebar-footer">
+          <div className="agent-line">
+            <Icon name="terminal" size={15} />
+            <span>{jc.state.agent?.name ?? "Connected agent"}</span>
+          </div>
+          <button
+            className="small-button wide"
+            onClick={() => {
+              jc.disconnect();
+              setSidebarOpen(false);
+            }}
+          >
+            Disconnect
+          </button>
+        </div>
+      </aside>
+
+      {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} />}
+
+      <main className="chat-main">
+        <header className="chat-header">
+          <button className="icon-button" aria-label="Open sessions" onClick={() => setSidebarOpen(true)}>
+            <Icon name="menu" size={20} />
+          </button>
+          <div className="chat-title">
+            <strong>{selected?.title ?? (jc.state.selectedSessionID ? "Session" : "New chat")}</strong>
+            {selected?.directory && <small>{selected.directory}</small>}
+          </div>
+          <button className="status-pill" onClick={() => setSheet("debug")} title="Open debug log">
+            <span className={`status-dot ${statusLabel(jc)}`} /> {statusLabel(jc)}
+          </button>
+          <button
+            className="small-button primary"
+            onClick={() => void jc.createSession().catch(() => undefined)}
+          >
+            <Icon name="plus" size={14} /> New
+          </button>
+          <button className="icon-button" aria-label="Settings" onClick={() => setSheet("settings")}>
+            <Icon name="settings" size={18} />
+          </button>
+        </header>
+
+        {jc.bridgeOffline && <div className="banner warn"><Icon name="info" size={15} /> The agent bridge is offline. Messages will be queued.</div>}
+        {jc.error && (
+          <div className="banner error">
+            <Icon name="info" size={15} /> {jc.error}
+            <button className="icon-button small" aria-label="Dismiss" onClick={() => jc.setError(null)}><Icon name="x" size={13} /></button>
+          </div>
+        )}
+
+        <MessageList jc={jc} />
+        <Composer jc={jc} model={model?.id} provider={model?.provider} modelName={modelName} onPickModel={() => setSheet("model")} />
+      </main>
+
+      {sheet && (
+        <div className="sheet-backdrop" onClick={() => setSheet(null)}>
+          <div className="sheet" onClick={(event) => event.stopPropagation()}>
+            <div className="sheet-header">
+              <h2>{sheet === "model" ? "Choose model" : sheet === "settings" ? "Settings" : "Debug log"}</h2>
+              <button className="icon-button" aria-label="Close" onClick={() => setSheet(null)}><Icon name="x" size={18} /></button>
+            </div>
+            {sheet === "model" && (
+              <div className="sheet-body model-list">
+                {jc.state.models.length === 0 && <p className="muted">This agent does not expose a model list.</p>}
+                {jc.state.models.map((item) => (
+                  <button
+                    key={`${item.provider}/${item.id}`}
+                    className={`model-row ${model?.id === item.id && model?.provider === item.provider ? "active" : ""}`}
+                    onClick={() => {
+                      setModel({ id: item.id, provider: item.provider });
+                      setSheet(null);
+                    }}
+                  >
+                    <span><strong>{item.name}</strong><small>{item.provider}</small></span>
+                    {model?.id === item.id && <Icon name="check" size={16} />}
+                  </button>
+                ))}
+              </div>
+            )}
+            {sheet === "settings" && (
+              <div className="sheet-body settings-body">
+                <div className="setting-row"><span>Relay</span><code>{jc.relayURL}</code></div>
+                <div className="setting-row"><span>Agent</span><code>{jc.state.agent?.platform ?? "unknown"}</code></div>
+                <div className="setting-row"><span>Status</span><code>{jc.status}</code></div>
+                <button className="small-button wide" onClick={() => setSheet("debug")}><Icon name="log" size={14} /> View debug log</button>
+                <button className="small-button wide danger" onClick={() => { jc.disconnect(); setSheet(null); }}>Disconnect & pair again</button>
+              </div>
+            )}
+            {sheet === "debug" && (
+              <div className="sheet-body debug-list">
+                {jc.logs.length === 0 && <p className="muted">No events yet.</p>}
+                {[...jc.logs].reverse().map((entry) => (
+                  <div key={entry.id} className="debug-row">
+                    <time>{new Date(entry.at).toLocaleTimeString()}</time>
+                    <span className={`debug-level ${entry.level}`}>{entry.level}</span>
+                    <span>{entry.message}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
