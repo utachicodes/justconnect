@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "references": [
+    { "path": "./packages/protocol" },
+    { "path": "./packages/core" },
+    { "path": "./packages/bridge" },
+    { "path": "./packages/adapter-opencode" },
+    { "path": "./packages/adapter-cli" },
+    { "path": "./services/relay" },
+    { "path": "./apps/web" }
+  ],
+  "include": []
+}

@@ -1,0 +1,94 @@
+import type {
+  AgentInfo,
+  FilePart,
+  Message,
+  ModelInfo,
+  PermissionRequest,
+  QuestionRequest,
+  Session,
+  SessionStatus,
+  Snapshot,
+} from "@justconnect/protocol";
+
+export type LocalSendStatus =
+  | { kind: "queued" | "sending" | "accepted" }
+  | { kind: "failed"; error: string };
+
+/** Payload kept alongside an optimistic message so it can be replayed. */
+export interface PendingSend {
+  text: string;
+  attachments: FilePart[];
+  sessionID?: string;
+  model?: string;
+  provider?: string;
+  directory?: string;
+}
+
+/** A mutable projection of one session, mirroring the agent's own state. */
+export interface SessionViewState {
+  messages: Message[];
+  olderCursor?: string;
+  hasMore: boolean;
+  status: SessionStatus;
+  statusMessage?: string;
+  permissions: PermissionRequest[];
+  questions: QuestionRequest[];
+  error?: string;
+  localSendStatus: Record<string, LocalSendStatus>;
+  pendingSends: Record<string, PendingSend>;
+}
+
+export const emptySessionState = (): SessionViewState => ({
+  messages: [],
+  hasMore: false,
+  status: "idle",
+  permissions: [],
+  questions: [],
+  localSendStatus: {},
+  pendingSends: {},
+});
+
+export interface ClientState {
+  agent: AgentInfo | null;
+  models: ModelInfo[];
+  sessions: Session[];
+  selectedSessionID: string | null;
+  sessionStates: Record<string, SessionViewState>;
+  /** Highest event seq applied — used to resume without duplicate events. */
+  lastSeq: number;
+  globalError?: string;
+}
+
+export const emptyClientState = (): ClientState => ({
+  agent: null,
+  models: [],
+  sessions: [],
+  selectedSessionID: null,
+  sessionStates: {},
+  lastSeq: 0,
+});
+
+export function stateForSession(state: ClientState, sessionID: string): SessionViewState {
+  return state.sessionStates[sessionID] ?? emptySessionState();
+}
+
+/** Build the replayable snapshot a relay hands to a newly paired viewer. */
+export function toSnapshot(state: ClientState): Snapshot {
+  const messages: Record<string, Message[]> = {};
+  const statuses: Record<string, SessionStatus> = {};
+  for (const [id, sessionState] of Object.entries(state.sessionStates)) {
+    messages[id] = sessionState.messages;
+    statuses[id] = sessionState.status;
+  }
+  return {
+    seq: state.lastSeq,
+    agent: state.agent,
+    models: state.models,
+    sessions: state.sessions,
+    messages,
+    permissions: Object.values(state.sessionStates).flatMap((s) => s.permissions),
+    questions: Object.values(state.sessionStates).flatMap((s) => s.questions),
+    statuses,
+    ...(state.selectedSessionID ? { selectedSessionID: state.selectedSessionID } : {}),
+  };
+}
