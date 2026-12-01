@@ -239,9 +239,19 @@ export function createRelay(options: RelayOptions): RelayInstance {
       }
 
       if (client.role === "bridge") {
-        if (envelope.t !== "bridge.hello") {
-          handleBridge(client, envelope as BridgeToRelay);
+        if (envelope.t === "bridge.hello") {
+          // A live bridge re-announces itself to extend its pairing code.
+          try {
+            const { room } = registry.registerBridge(envelope.code, envelope.token, envelope.agent);
+            registry.attachBridge(room, ws);
+            client.room = room;
+            send(ws, { t: "bridge.ack", roomID: room.id, codeExpiresAt: room.expiresAt });
+          } catch (cause) {
+            error(ws, cause instanceof Error ? cause.message : "Bridge refresh failed.");
+          }
+          return;
         }
+        handleBridge(client, envelope as BridgeToRelay);
       } else if (client.role === "viewer") {
         if (envelope.t !== "pair" && envelope.t !== "resume") {
           handleViewer(client, envelope as ViewerToRelay);

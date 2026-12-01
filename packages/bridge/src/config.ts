@@ -51,7 +51,7 @@ export function loadOrCreateConfig(args: Record<string, string | boolean>): Brid
   }
 
   const config: BridgeConfig = {
-    relay: stringValue(args.relay) ?? saved.relay ?? process.env.JUSTCONNECT_RELAY ?? "ws://localhost:8787/ws",
+    relay: stringValue(args.relay) ?? saved.relay ?? process.env.JUSTCONNECT_RELAY ?? "wss://jc-relay.utachi.website/ws",
     code: stringValue(args.code) ?? saved.code ?? randomInt(0, 1_000_000).toString().padStart(6, "0"),
     token: saved.token ?? randomBytes(24).toString("hex"),
     adapter: stringValue(args.adapter) ?? saved.adapter ?? "opencode",

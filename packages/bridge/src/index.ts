@@ -10,19 +10,22 @@ import { BridgeEngine } from "./engine.js";
 const args = parseArgs(process.argv.slice(2));
 
 if (args.help || args.h) {
-  console.log(`justconnect bridge — expose a local coding agent to paired devices
+  console.log(`justconnect — reach your local coding agent from any device
 
 Usage:
-  justconnect [options]
+  justconnect
+
+That is it. The bridge finds your running OpenCode, dials the public relay,
+and prints a code to type at https://justconnect.utachi.website.
 
 Options:
+  --relay <url>      Relay WebSocket URL (or JUSTCONNECT_RELAY)
   --adapter <name>   opencode (default) | codex | aider | gemini | generic | /path/to/module
-  --relay <url>      Relay WebSocket URL (default ws://localhost:8787/ws)
+  --dir <path>       Project directory the agent works in (default: current directory)
   --code <6digits>   Reuse a specific pairing code
-  --server <url>     OpenCode server URL (default http://127.0.0.1:4096)
-  --password <pw>    OpenCode v2 server password (or OPENCODE_SERVER_PASSWORD)
-  --dir <path>       Working directory for CLI adapters
-  --command <cmd>    Override the command for the generic CLI adapter
+  --server <url>     OpenCode server URL (auto-detected by default)
+  --password <pw>    OpenCode password (auto-detected by default)
+  --command <cmd>    Command for the generic CLI adapter
   --name <name>      Label shown for the agent
   --help             Show this help
 
@@ -32,6 +35,11 @@ Config is saved to ~/.config/justconnect/bridge.json (or JUSTCONNECT_CONFIG).`);
 
 const config = loadOrCreateConfig(args);
 
+function webURL(relay: string): string {
+  if (process.env.JUSTCONNECT_WEB) return process.env.JUSTCONNECT_WEB;
+  return /(^|\.)utachi\.website/.test(relay) ? "https://justconnect.utachi.website" : "http://localhost:5173";
+}
+
 async function makeAdapter(): Promise<Adapter> {
   const name = config.adapter;
   const cwd = config.options.dir ?? config.options.cwd;
@@ -39,7 +47,8 @@ async function makeAdapter(): Promise<Adapter> {
     return new OpenCodeAdapter({
       ...(config.options.server ? { serverURL: config.options.server } : {}),
       ...(config.options.password ? { password: config.options.password } : {}),
-      ...(cwd ? { directory: cwd } : {}),
+      // Scope to the project the bridge was started in, like `opencode` does.
+      directory: cwd ?? process.cwd(),
     });
   }
   if (["codex", "aider", "gemini", "generic"].includes(name)) {
@@ -59,13 +68,19 @@ async function makeAdapter(): Promise<Adapter> {
 const adapter = await makeAdapter();
 const engine = new BridgeEngine({ config, adapter });
 
-console.log("\n  justconnect bridge");
-console.log(`  agent   ${adapter.info().name} (${adapter.platform})`);
-console.log(`  relay   ${config.relay}`);
-console.log(`  code    ${config.code}`);
-console.log("\n  Open the web app, enter the code above, and start driving this agent.\n");
+console.log("");
+console.log(`  justconnect  ·  ${adapter.info().name}  ·  code ${config.code}`);
+console.log("");
+console.log(`  Open ${webURL(config.relay)} and enter the code above.`);
+console.log("  Leave this running. Codes refresh automatically. Ctrl-C to stop.");
+console.log("");
 
-await engine.start();
+try {
+  await engine.start();
+} catch (cause) {
+  console.error(`\n  ${cause instanceof Error ? cause.message : String(cause)}\n`);
+  process.exit(1);
+}
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {

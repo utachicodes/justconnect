@@ -142,4 +142,34 @@ describe("relay WebSocket flow", () => {
     bad.send(JSON.stringify({ t: "bridge.hello", code: "123456", token, agent }));
     expect((await ackPromise).t).toBe("bridge.ack");
   });
+
+  it("lets a live bridge refresh its pairing code", async () => {
+    const relay = createRelay({
+      port: 0,
+      host: "127.0.0.1",
+      codeTTLms: 60_000,
+      resumeGraceMs: 60_000,
+      maxReplay: 100,
+      maxViewers: 4,
+    });
+    instances.push(relay);
+    await relay.listen();
+    const address = relay.server.address();
+    if (!address || typeof address === "string") throw new Error("No TCP address");
+    const url = `ws://127.0.0.1:${address.port}/ws`;
+
+    const bridge = connect(url);
+    await new Promise<void>((resolve) => bridge.once("open", resolve));
+    const ackPromise = next(bridge, (e) => e.t === "bridge.ack");
+    bridge.send(JSON.stringify({ t: "bridge.hello", code: "123456", token, agent }));
+    const first = await ackPromise;
+    if (first.t !== "bridge.ack") throw new Error("No ack");
+
+    const refreshPromise = next(bridge, (e) => e.t === "bridge.ack");
+    bridge.send(JSON.stringify({ t: "bridge.hello", code: "123456", token, agent }));
+    const refreshed = await refreshPromise;
+    if (refreshed.t !== "bridge.ack") throw new Error("No refresh ack");
+    expect(refreshed.roomID).toBe(first.roomID);
+    expect(refreshed.codeExpiresAt).toBeGreaterThanOrEqual(first.codeExpiresAt);
+  });
 });

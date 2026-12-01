@@ -32,6 +32,7 @@ import {
   toSession as toSessionV2,
   toStatus as toStatusV2,
 } from "./wire-v2.js";
+import { resolveServers, type ServerCandidate } from "./service.js";
 
 type Wire = Record<string, any>;
 const text = (value: unknown, fallback = ""): string =>
@@ -49,7 +50,10 @@ const parseJSON = (value: string): unknown => {
 export interface OpenCodeAdapterOptions {
   serverURL?: string;
   directory?: string;
-  /** Password printed by `opencode serve`; defaults to OPENCODE_SERVER_PASSWORD. */
+  /**
+   * Password printed by `opencode serve`. Optional: the adapter discovers the
+   * background service (URL and password) from OpenCode's own state file.
+   */
   password?: string;
 }
 
@@ -73,9 +77,10 @@ export class OpenCodeAdapter implements Adapter {
     models: true,
   };
 
-  private readonly baseURL: string;
+  private baseURL: string;
   private readonly directory?: string;
-  private readonly password?: string;
+  private password?: string;
+  private readonly candidates: ServerCandidate[];
   private readonly shutdown = new AbortController();
   private api: API = "v1";
   private ctx?: AdapterContext;
@@ -84,10 +89,10 @@ export class OpenCodeAdapter implements Adapter {
   private readonly toolNames = new Map<string, string>();
 
   constructor(options: OpenCodeAdapterOptions = {}) {
-    this.baseURL = (options.serverURL ?? process.env.OPENCODE_SERVER ?? "http://127.0.0.1:4096")
-      .replace(/\/+$/, "");
+    this.candidates = resolveServers(options);
+    this.baseURL = this.candidates[0]!.url;
+    this.password = options.password ?? process.env.OPENCODE_SERVER_PASSWORD ?? this.candidates[0]!.password;
     this.directory = options.directory;
-    this.password = options.password ?? process.env.OPENCODE_SERVER_PASSWORD;
   }
 
   private get prefix(): string {
@@ -118,26 +123,52 @@ export class OpenCodeAdapter implements Adapter {
   }
 
   private async detectAPI(ctx: AdapterContext): Promise<API> {
-    try {
-      const response = await fetch(`${this.baseURL}/api/info`, {
-        headers: this.headers(),
-        signal: this.shutdown.signal,
-      });
-      if (response.ok) {
-        const info = obj(await response.json());
-        ctx.log("info", `OpenCode v${text(info.version, "2")} API detected`);
-        return "v2";
+    const problems: string[] = [];
+    for (const candidate of this.candidates) {
+      const headers: Record<string, string> = { Accept: "application/json" };
+      if (candidate.password) {
+        headers.Authorization = `Basic ${Buffer.from(`opencode:${candidate.password}`).toString("base64")}`;
       }
-      if (response.status === 401) {
-        ctx.log(
-          "warn",
-          "OpenCode v2 requires auth; pass --password or set OPENCODE_SERVER_PASSWORD",
-        );
+      try {
+        const info = await fetch(`${candidate.url}/api/info`, {
+          headers,
+          signal: AbortSignal.timeout(4000),
+        });
+        if (info.ok) {
+          const payload = obj(await info.json());
+          this.use(candidate);
+          ctx.log("info", `OpenCode ${text(payload.version, "2")} at ${candidate.url}`);
+          return "v2";
+        }
+        if (info.status === 401) {
+          problems.push(`${candidate.url} needs a password`);
+          continue;
+        }
+        // Older servers have no /api/info; their /session route answers JSON.
+        const legacy = await fetch(`${candidate.url}/session`, {
+          headers,
+          signal: AbortSignal.timeout(4000),
+        });
+        const contentType = legacy.headers.get("content-type") ?? "";
+        if (legacy.ok && contentType.includes("application/json")) {
+          this.use(candidate);
+          ctx.log("info", `OpenCode v1 at ${candidate.url}`);
+          return "v1";
+        }
+        problems.push(`${candidate.url} is not an OpenCode API`);
+      } catch {
+        problems.push(`${candidate.url} unreachable`);
       }
-    } catch {
-      // Older servers have no /api/info at all; fall through to v1.
     }
-    return "v1";
+    throw new Error(
+      "No OpenCode server found. Start OpenCode first, then run justconnect again.\n" +
+        `  tried: ${problems.join(", ")}`,
+    );
+  }
+
+  private use(candidate: ServerCandidate): void {
+    this.baseURL = candidate.url;
+    if (candidate.password) this.password = candidate.password;
   }
 
   private headers(directory?: string): Record<string, string> {

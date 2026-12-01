@@ -22,39 +22,58 @@ The bridge dials out to the relay, so the agent machine needs no inbound port an
 
 ## Quickstart
 
-Requirements: Node 20+, pnpm, and an agent to connect. OpenCode can be used directly, or any line-oriented CLI.
+Requirements: Node 20+, pnpm, and OpenCode running (`opencode` in any project).
 
 ```bash
 pnpm install
 pnpm -r build
+npm link ./packages/bridge   # once, puts `justconnect` on your PATH
 
-# terminal 1: relay
-pnpm dev:relay
-
-# terminal 2: bridge next to the agent
-pnpm dev:bridge -- --adapter opencode --server http://127.0.0.1:4096
-
-# terminal 3: web client
-pnpm dev:web
+justconnect
 ```
 
-The bridge prints a code such as `482915`. Open <http://localhost:5173>, enter it, and the device is paired. Codes expire after 15 minutes. The browser keeps a resume token so reloads and network drops reconnect automatically.
+That is the whole setup. The bridge:
 
-OpenCode v2 (`opencode serve`) requires HTTP basic auth. The adapter detects the API version on start; for v2 pass the server password the CLI prints on boot:
+- finds the OpenCode server OpenCode is already running (URL and password are read from OpenCode's own `service.json`), and
+- dials the public relay at `wss://jc-relay.utachi.website/ws`.
+
+It prints a code:
+
+```
+  justconnect  ·  OpenCode  ·  code 482915
+
+  Open https://justconnect.utachi.website and enter the code above.
+  Leave this running. Codes refresh automatically. Ctrl-C to stop.
+```
+
+Enter the code in the browser once and the device stays paired. The agent works in the directory you started the bridge from, like `opencode` itself; pass `--dir` to point it elsewhere.
+
+Run from a checkout instead of linking:
 
 ```bash
-OPENCODE_SERVER_PASSWORD=... justconnect --relay wss://jc-relay.utachi.website/ws --adapter opencode
-# or
-justconnect --relay ... --adapter opencode --password ...
+pnpm dev:bridge -- --adapter opencode
 ```
-
-OpenCode v2 replaced questions with forms, which the adapter does not map yet; permissions are supported.
 
 To try the full flow without installing an agent, use the generic CLI adapter. It echoes stdin and is useful for smoke tests.
 
 ```bash
-pnpm dev:bridge -- --adapter generic
+justconnect --adapter generic
 ```
+
+### Advanced
+
+Everything below is optional; the defaults above are meant to just work.
+
+```bash
+justconnect --relay ws://localhost:8787/ws   # self-hosted relay
+justconnect --server http://127.0.0.1:4096   # explicit OpenCode server
+justconnect --password ...                   # explicit OpenCode password
+justconnect --dir ~/code/project             # working directory
+```
+
+Environment equivalents: `JUSTCONNECT_RELAY`, `JUSTCONNECT_WEB`, `JUSTCONNECT_CONFIG`, `OPENCODE_SERVER`, `OPENCODE_SERVER_PASSWORD`.
+
+OpenCode v1 servers are detected too. OpenCode v2 replaced questions with forms, which the adapter does not map yet; permissions are supported.
 
 ## Packages
 
@@ -111,7 +130,9 @@ For multiple relay instances, replace the in-memory `RoomRegistry` with a Redis-
 ## Security notes
 
 - A pairing code is short-lived and bound to a bridge token. A viewer receives a long bearer token on pair and uses it to resume.
+- While a bridge is connected it re-announces itself before the code expires, so the printed code keeps working without restarts. Stop the bridge and the code lapses.
 - Bridge config at `~/.config/justconnect/bridge.json` holds the bridge token and is written with `0600`.
+- The bridge stores no agent credentials: the OpenCode URL and password are read from OpenCode's own state file at start-up and never persisted by justconnect.
 - Use `wss://` in production. The relay does not terminate TLS itself.
 - The bridge is outbound only, so no inbound firewall rules or LAN discovery are needed.
 - CLI adapters run the agent with the bridge process environment and permissions. Run the bridge as the user who normally runs the agent.

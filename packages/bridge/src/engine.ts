@@ -35,6 +35,7 @@ export class BridgeEngine {
   private stopped = false;
   private readonly backoff = createBackoff({ baseMs: 1000, maxMs: 30_000 });
   private readonly hydratedSessions = new Set<string>();
+  private codeRefresh?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly options: BridgeEngineOptions) {}
 
@@ -57,6 +58,7 @@ export class BridgeEngine {
 
   async stop(): Promise<void> {
     this.stopped = true;
+    if (this.codeRefresh) clearTimeout(this.codeRefresh);
     this.ws?.close();
     await this.options.adapter.stop();
   }
@@ -151,7 +153,8 @@ export class BridgeEngine {
             clearTimeout(handshake);
             this.backoff.reset();
             this.send({ t: "snapshot", snapshot: toSnapshot(this.state) });
-            console.log(`[justconnect] paired · code ${config.code} · expires ${new Date(envelope.codeExpiresAt).toLocaleString()}`);
+            this.scheduleCodeRefresh(envelope.codeExpiresAt);
+            console.log(`[justconnect] connected · code ${config.code}`);
             break;
           case "command":
             void this.handleCommand(envelope.command);
@@ -175,12 +178,33 @@ export class BridgeEngine {
       const finish = () => {
         clearTimeout(handshake);
         clearInterval(heartbeat);
+        if (this.codeRefresh) clearTimeout(this.codeRefresh);
         if (this.ws === ws) this.ws = undefined;
         resolve();
       };
       ws.on("close", finish);
       ws.on("error", () => undefined);
     });
+  }
+
+  /**
+   * Pairing codes expire after 15 minutes, which is useless for a bridge that
+   * runs all day. Re-announce shortly before expiry so the printed code stays
+   * valid for as long as the process is alive.
+   */
+  private scheduleCodeRefresh(expiresAt: number): void {
+    if (this.codeRefresh) clearTimeout(this.codeRefresh);
+    const delay = Math.max(15_000, expiresAt - Date.now() - 60_000);
+    this.codeRefresh = setTimeout(() => {
+      const { config } = this.options;
+      this.send({
+        t: "bridge.hello",
+        code: config.code,
+        token: config.token,
+        agent: this.options.adapter.info(),
+      });
+    }, delay);
+    this.codeRefresh.unref?.();
   }
 
   private async handleCommand(command: Command): Promise<void> {
