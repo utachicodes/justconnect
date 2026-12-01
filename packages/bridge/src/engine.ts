@@ -1,0 +1,269 @@
+import WebSocket from "ws";
+import {
+  applyEvent,
+  applySnapshot,
+  createBackoff,
+  emptyClientState,
+  findPermission,
+  findQuestion,
+  parseEnvelope,
+  selectSession,
+  sleep,
+  toSnapshot,
+  type Adapter,
+  type BridgeToRelay,
+  type ClientState,
+  type Command,
+  type Event,
+  type EventProperties,
+} from "@justconnect/core";
+import type { BridgeConfig } from "./config.js";
+
+export interface BridgeEngineOptions {
+  config: BridgeConfig;
+  adapter: Adapter;
+}
+
+/**
+ * Owns the authoritative projection of the local agent, forwards normalized
+ * events to the relay, and executes commands from paired clients.
+ */
+export class BridgeEngine {
+  private state: ClientState = emptyClientState();
+  private seq = 0;
+  private ws?: WebSocket;
+  private stopped = false;
+  private readonly backoff = createBackoff({ baseMs: 1000, maxMs: 30_000 });
+
+  constructor(private readonly options: BridgeEngineOptions) {}
+
+  get snapshot() {
+    return toSnapshot(this.state);
+  }
+
+  async start(): Promise<void> {
+    const { adapter } = this.options;
+    await adapter.start({
+      emit: <K extends Event["type"]>(type: K, properties: EventProperties<K>) =>
+        this.emit(type, properties),
+      log: (level, message, detail) =>
+        this.emit("log", { level, message, ...(detail ? { detail } : {}) }),
+      selectedSessionID: () => this.state.selectedSessionID,
+    });
+    await this.hydrate();
+    await this.connectLoop();
+  }
+
+  async stop(): Promise<void> {
+    this.stopped = true;
+    this.ws?.close();
+    await this.options.adapter.stop();
+  }
+
+  private emit<K extends Event["type"]>(type: K, properties: EventProperties<K>): void {
+    const event = { seq: ++this.seq, at: Date.now(), type, properties } as Event;
+    this.state = applyEvent(this.state, event);
+    this.send({ t: "event", event });
+  }
+
+  private send(envelope: BridgeToRelay): void {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(envelope));
+  }
+
+  private async hydrate(): Promise<void> {
+    const { adapter } = this.options;
+    const sessions = await adapter.listSessions();
+    for (const session of sessions) this.emit("session.upsert", { session });
+    const models = await adapter.listModels();
+    this.emit("hello", { agent: adapter.info(), models });
+    const selected = sessions.find((session) => session.id === this.options.config.options.sessionID);
+    if (selected) this.state = selectSession(this.state, selected.id);
+    else if (sessions[0]) this.state = selectSession(this.state, sessions[0].id);
+  }
+
+  private async connectLoop(): Promise<void> {
+    while (!this.stopped) {
+      try {
+        await this.connectOnce();
+        this.backoff.reset();
+        this.log("info", "Relay connection closed; reconnecting");
+      } catch (cause) {
+        if (this.stopped) return;
+        this.log("warn", "Relay connection failed", String(cause));
+      }
+      if (this.stopped) return;
+      await sleep(this.backoff.next()).catch(() => undefined);
+    }
+  }
+
+  private log(level: "debug" | "info" | "warn" | "error", message: string, detail?: string): void {
+    const prefix = `[justconnect] ${level.toUpperCase()}`;
+    if (detail) console.error(prefix, message, detail);
+    else console.error(prefix, message);
+  }
+
+  private connectOnce(): Promise<void> {
+    const { config } = this.options;
+    const ws = new WebSocket(config.relay);
+    this.ws = ws;
+    let lastPong = Date.now();
+
+    return new Promise<void>((resolve) => {
+      const handshake = setTimeout(() => {
+        this.log("warn", "Relay handshake timed out");
+        ws.terminate();
+      }, 10_000);
+
+      ws.on("open", () => {
+        ws.send(
+          JSON.stringify({
+            t: "bridge.hello",
+            code: config.code,
+            token: config.token,
+            agent: this.options.adapter.info(),
+          }),
+        );
+      });
+
+      ws.on("message", (data) => {
+        const envelope = parseEnvelope(data.toString());
+        if (!envelope) return;
+        switch (envelope.t) {
+          case "bridge.ack":
+            clearTimeout(handshake);
+            this.backoff.reset();
+            this.send({ t: "snapshot", snapshot: toSnapshot(this.state) });
+            console.log(`[justconnect] paired · code ${config.code} · expires ${new Date(envelope.codeExpiresAt).toLocaleString()}`);
+            break;
+          case "command":
+            void this.handleCommand(envelope.command);
+            break;
+          case "bridge.pong":
+            lastPong = Date.now();
+            break;
+          case "error":
+            this.log("warn", "Relay error", envelope.message);
+            break;
+          default:
+            break;
+        }
+      });
+
+      const heartbeat = setInterval(() => {
+        if (Date.now() - lastPong > 60_000) ws.terminate();
+        else if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "ping", at: Date.now() }));
+      }, 25_000);
+
+      const finish = () => {
+        clearTimeout(handshake);
+        clearInterval(heartbeat);
+        if (this.ws === ws) this.ws = undefined;
+        resolve();
+      };
+      ws.on("close", finish);
+      ws.on("error", () => undefined);
+    });
+  }
+
+  private async handleCommand(command: Command): Promise<void> {
+    try {
+      const result = await this.dispatch(command);
+      this.send({ t: "result", result: { id: command.id, ok: true, result } });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      this.log("error", `Command ${command.type} failed`, message);
+      this.send({ t: "result", result: { id: command.id, ok: false, error: message } });
+    }
+  }
+
+  private async dispatch(command: Command): Promise<unknown> {
+    const { adapter } = this.options;
+    // The switch below dispatches on `type`; properties are validated by the
+    // protocol type at the boundary, so a single loose view avoids repeating
+    // the discriminated union in every branch.
+    const p = command.properties as Record<string, any>;
+    switch (command.type) {
+      case "session.list": {
+        const sessions = await adapter.listSessions();
+        for (const session of sessions) this.emit("session.upsert", { session });
+        return sessions;
+      }
+      case "session.create": {
+        const session = await adapter.createSession(p);
+        this.emit("session.upsert", { session });
+        this.state = selectSession(this.state, session.id);
+        return session;
+      }
+      case "session.archive": {
+        await adapter.archiveSession(p.sessionID);
+        this.emit("session.remove", { sessionID: p.sessionID });
+        if (this.state.selectedSessionID === p.sessionID) {
+          const next = this.state.sessions.find((s) => s.id !== p.sessionID);
+          this.state = selectSession(this.state, next?.id ?? null);
+        }
+        return { ok: true };
+      }
+      case "session.select":
+        this.state = selectSession(this.state, p.sessionID);
+        return { ok: true };
+      case "message.send": {
+        let sessionID = p.sessionID ?? this.state.selectedSessionID ?? undefined;
+        if (!sessionID) {
+          const session = await adapter.createSession({ directory: p.directory });
+          sessionID = session.id;
+          this.emit("session.upsert", { session });
+          this.state = selectSession(this.state, session.id);
+        }
+        const message = await adapter.sendMessage({
+          sessionID,
+          text: p.text,
+          attachments: p.attachments ?? [],
+          ...(p.model ? { model: p.model } : {}),
+          ...(p.provider ? { provider: p.provider } : {}),
+          ...(p.directory ? { directory: p.directory } : {}),
+        });
+        // Adapters usually emit this themselves; the reducer dedupes by id, so
+        // emitting again guarantees the client gets it even for silent CLIs.
+        this.emit("message.upsert", { message });
+        return message;
+      }
+      case "message.abort":
+        await adapter.abort(p.sessionID);
+        this.emit("status.change", { sessionID: p.sessionID, status: "idle" });
+        return { ok: true };
+      case "permission.reply": {
+        const found = findPermission(this.state, p.requestID);
+        if (!found) throw new Error("Permission request not found.");
+        await adapter.replyPermission(found.request, p.reply);
+        this.emit("permission.reply", {
+          sessionID: found.sessionID,
+          requestID: p.requestID,
+          reply: p.reply,
+        });
+        return { ok: true };
+      }
+      case "question.reply": {
+        const found = findQuestion(this.state, p.requestID);
+        if (!found) throw new Error("Question request not found.");
+        await adapter.replyQuestion(found.request, p.answers);
+        this.emit("question.reply", {
+          sessionID: found.sessionID,
+          requestID: p.requestID,
+          answers: p.answers,
+        });
+        return { ok: true };
+      }
+      case "question.reject": {
+        const found = findQuestion(this.state, p.requestID);
+        if (!found) throw new Error("Question request not found.");
+        await adapter.rejectQuestion(found.request);
+        this.emit("question.reject", { sessionID: found.sessionID, requestID: p.requestID });
+        return { ok: true };
+      }
+      case "models.list":
+        return this.state.models;
+      case "ping":
+        return { pong: true };
+    }
+  }
+}
