@@ -36,6 +36,7 @@ export class BridgeEngine {
   private readonly backoff = createBackoff({ baseMs: 1000, maxMs: 30_000 });
   private readonly hydratedSessions = new Set<string>();
   private codeRefresh?: ReturnType<typeof setTimeout>;
+  private refreshWatchdog?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly options: BridgeEngineOptions) {}
 
@@ -59,6 +60,7 @@ export class BridgeEngine {
   async stop(): Promise<void> {
     this.stopped = true;
     if (this.codeRefresh) clearTimeout(this.codeRefresh);
+    if (this.refreshWatchdog) clearTimeout(this.refreshWatchdog);
     this.ws?.close();
     await this.options.adapter.stop();
   }
@@ -151,6 +153,7 @@ export class BridgeEngine {
         switch (envelope.t) {
           case "bridge.ack":
             clearTimeout(handshake);
+            if (this.refreshWatchdog) clearTimeout(this.refreshWatchdog);
             this.backoff.reset();
             this.send({ t: "snapshot", snapshot: toSnapshot(this.state) });
             this.scheduleCodeRefresh(envelope.codeExpiresAt);
@@ -179,6 +182,7 @@ export class BridgeEngine {
         clearTimeout(handshake);
         clearInterval(heartbeat);
         if (this.codeRefresh) clearTimeout(this.codeRefresh);
+        if (this.refreshWatchdog) clearTimeout(this.refreshWatchdog);
         if (this.ws === ws) this.ws = undefined;
         resolve();
       };
@@ -203,6 +207,12 @@ export class BridgeEngine {
         token: config.token,
         agent: this.options.adapter.info(),
       });
+      // Relays older than this feature ignore a hello from a connected
+      // bridge. A reconnect re-registers the room and extends the code too,
+      // so fall back to that when no acknowledgement arrives.
+      if (this.refreshWatchdog) clearTimeout(this.refreshWatchdog);
+      this.refreshWatchdog = setTimeout(() => this.ws?.terminate(), 10_000);
+      this.refreshWatchdog.unref?.();
     }, delay);
     this.codeRefresh.unref?.();
   }
