@@ -1,0 +1,25 @@
+# Relay container for the shared Caddy edge in /opt/senwii.
+# Build context is the repository root (../.. from this file).
+services:
+  relay:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: justconnect-relay:latest
+    container_name: justconnect-relay
+    restart: unless-stopped
+    environment:
+      PORT: "8787"
+      HOST: 0.0.0.0
+      PAIRING_CODE_TTL_MS: "900000"
+      MAX_REPLAY: "2000"
+      # Set a long random value on the server to protect GET /rooms.
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+    expose:
+      - "8787"
+    networks:
+      - senwii_default
+
+networks:
+  senwii_default:
+    external: true

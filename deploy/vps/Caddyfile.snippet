@@ -1,0 +1,10 @@
+# Append to /opt/senwii/Caddyfile.vps, then:
+#   docker exec senwii-caddy-1 caddy reload --config /etc/caddy/Caddyfile
+
+jc-relay.utachi.website {
+	encode {
+		zstd
+		gzip
+	}
+	reverse_proxy justconnect-relay:8787
+}

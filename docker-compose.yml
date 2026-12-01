@@ -1,0 +1,11 @@
+services:
+  relay:
+    build: .
+    ports:
+      - "8787:8787"
+    environment:
+      PORT: 8787
+      HOST: 0.0.0.0
+      # ADMIN_TOKEN: set-a-long-random-value
+      PAIRING_CODE_TTL_MS: 900000
+    restart: unless-stopped
