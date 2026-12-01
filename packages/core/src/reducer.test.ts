@@ -121,6 +121,29 @@ describe("optimistic sends", () => {
     expect(view.localSendStatus[message.id]).toBeUndefined();
     expect(view.pendingSends[message.id]).toBeUndefined();
   });
+
+  it("does not duplicate a server message that arrived before the ack", () => {
+    const { state: withLocal, message } = addOptimisticMessage(emptyClientState(), "s1", {
+      text: "hi",
+    });
+    const acknowledged = applyEvent(withLocal, event(1, "message.upsert", {
+      message: {
+        id: "server-2",
+        sessionID: "s1",
+        role: "assistant",
+        parts: [{ id: "p2", type: "text", text: "hello" }],
+        createdAt: 2,
+      },
+    }));
+    const final = acceptSend(acknowledged, message.id, {
+      id: "server-2",
+      sessionID: "s1",
+      role: "assistant",
+      parts: [{ id: "p2", type: "text", text: "hello" }],
+      createdAt: 2,
+    });
+    expect(stateForSession(final, "s1").messages.map((m) => m.id)).toEqual(["server-2"]);
+  });
 });
 
 describe("snapshot replay", () => {

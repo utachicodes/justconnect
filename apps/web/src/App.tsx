@@ -11,7 +11,7 @@ export default function App() {
 function PairScreen({ jc }: { jc: JustConnect }) {
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
-  const startCommand = "justconnect --adapter opencode --relay ws://localhost:8787/ws";
+  const startCommand = `justconnect --relay ${jc.relayURL} --adapter opencode`;
 
   const submit = () => {
     if (code.replace(/\D/g, "").length !== 6) return;
@@ -22,18 +22,18 @@ function PairScreen({ jc }: { jc: JustConnect }) {
     <div className="pair-screen">
       <div className="pair-card">
         <div className="brand">
-          <div className="brand-mark"><Icon name="link" size={26} /></div>
+          <div className="brand-mark"><Icon name="link" size={16} /></div>
           <div>
             <h1>justconnect</h1>
-            <p>Remote control for any AI coding agent</p>
+            <p>Remote control for any coding agent</p>
           </div>
         </div>
 
+        <h2 className="pair-heading">Connect your agent</h2>
+        <p className="pair-lede">Enter the six digit code printed by the bridge.</p>
+
         <section className="pair-section">
           <label className="section-label" htmlFor="code">Pairing code</label>
-          <p className="muted">
-            Start the bridge next to your agent, then enter the 6-digit code it prints.
-          </p>
           <div className="code-row">
             <input
               id="code"
@@ -47,11 +47,11 @@ function PairScreen({ jc }: { jc: JustConnect }) {
               onKeyDown={(event) => event.key === "Enter" && submit()}
             />
             <button className="primary-button" onClick={submit} disabled={code.replace(/\D/g, "").length !== 6 || jc.status === "pairing"}>
-              {jc.status === "pairing" ? "Pairing…" : "Connect"}
+              {jc.status === "pairing" ? "Pairing" : "Connect"}
             </button>
           </div>
-          {jc.error && <p className="error-text">{jc.error}</p>}
-          {jc.status === "connecting" && <p className="muted">Connecting to relay…</p>}
+          {jc.error && <p className="pair-note error-text">{jc.error}</p>}
+          {jc.status === "connecting" && <p className="pair-note">Connecting to relay</p>}
         </section>
 
         <section className="pair-section">
@@ -66,20 +66,15 @@ function PairScreen({ jc }: { jc: JustConnect }) {
               }}
               aria-label="Copy command"
             >
-              <Icon name={copied ? "check" : "copy"} size={15} />
+              <Icon name={copied ? "check" : "copy"} size={14} />
             </button>
           </div>
           <code className="command-block">{startCommand}</code>
-          <div className="platform-chips">
-            {["opencode", "codex", "aider", "gemini"].map((name) => (
-              <span key={name} className="chip">{name}</span>
-            ))}
-          </div>
+          <p className="platform-chips">OpenCode, Codex, Aider, Gemini, and generic CLI agents</p>
         </section>
 
         <div className="pair-footer">
-          <Icon name="info" size={14} />
-          <span>Bridge: <code>{jc.relayURL}</code> · codes expire after 15 minutes</span>
+          Relay: <code>{jc.relayURL}</code> &nbsp; Codes expire after 15 minutes
         </div>
       </div>
     </div>

@@ -137,7 +137,16 @@ export class CliAdapter implements Adapter {
       this.sessions.set(sessionID, session);
       this.ctx?.emit("session.upsert", { session });
     }
-    return this.run(sessionID, input.text);
+    const message: Message = {
+      id: newID("msg"),
+      sessionID,
+      role: "user",
+      parts: input.text ? [{ id: newID("part"), type: "text", text: input.text }] : [],
+      createdAt: Date.now(),
+    };
+    this.ctx?.emit("message.upsert", { message });
+    await this.run(sessionID, input.text);
+    return message;
   }
 
   private run(sessionID: string, prompt: string): Promise<Message> {

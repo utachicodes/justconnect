@@ -28,6 +28,7 @@ export function Composer({
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<FilePart[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const sessionID = jc.state.selectedSessionID;
   const busy = jc.state.sessionStates[sessionID ?? ""]?.status === "busy";
 
@@ -37,6 +38,7 @@ export function Composer({
     void jc.sendMessage(trimmed, attachments, model, provider);
     setText("");
     setAttachments([]);
+    if (inputRef.current) inputRef.current.style.height = "auto";
   };
 
   const attach = async (files: FileList | null) => {
@@ -88,11 +90,17 @@ export function Composer({
           <Icon name="paperclip" size={18} />
         </button>
         <textarea
+          ref={inputRef}
           className="composer-input"
           rows={1}
-          placeholder="Message your agent…"
+          placeholder="Message your agent"
           value={text}
           onChange={(event) => setText(event.target.value)}
+          onInput={(event) => {
+            const el = event.currentTarget;
+            el.style.height = "auto";
+            el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
@@ -101,7 +109,7 @@ export function Composer({
           }}
         />
         <button className="model-button" onClick={onPickModel} title="Choose model">
-          <Icon name="bolt" size={14} /> {modelName}
+          {modelName} <Icon name="chevron" size={12} />
         </button>
         {busy ? (
           <button
@@ -117,7 +125,6 @@ export function Composer({
           </button>
         )}
       </div>
-      <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
     </div>
   );
 }

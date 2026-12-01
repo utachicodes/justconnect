@@ -71,19 +71,18 @@ function MessageView({
   return (
     <article className={`message message-${message.role}`}>
       <div className="message-meta">
-        <span className="avatar"><Icon name={message.role === "user" ? "user" : "bot"} size={14} /></span>
         <strong>{message.role === "user" ? "You" : "Agent"}</strong>
         <time>{time(message.createdAt)}</time>
         {message.model && <span className="model-tag">{message.model}</span>}
       </div>
       <div className="message-parts">
         {message.parts.map((part) => <PartView key={part.id} part={part} />)}
-        {message.parts.length === 0 && <span className="muted">Thinking…</span>}
+        {message.parts.length === 0 && <span className="muted">Working</span>}
       </div>
       {status && (
         <div className="local-status">
-          {status.kind === "queued" && <span>Queued — will send when reconnected</span>}
-          {status.kind === "sending" && <span>Sending…</span>}
+          {status.kind === "queued" && <span>Queued until reconnected</span>}
+          {status.kind === "sending" && <span>Sending</span>}
           {status.kind === "accepted" && <span>Sent</span>}
           {status.kind === "failed" && (
             <>
@@ -235,8 +234,8 @@ export function MessageList({ jc }: { jc: JustConnect }) {
 
         {status !== "idle" && (
           <div className="status-row">
-            {status === "busy" && <><span className="spinner" /> Working…</>}
-            {status === "retry" && <><Icon name="refresh" size={14} /> Retrying… {view?.statusMessage ?? ""}</>}
+            {status === "busy" && <><span className="spinner" /> Working</>}
+            {status === "retry" && <><Icon name="refresh" size={14} /> Retrying {view?.statusMessage ?? ""}</>}
             {status === "error" && (
               <span className="error-text"><Icon name="info" size={14} /> {view?.error ?? "Something went wrong."}</span>
             )}

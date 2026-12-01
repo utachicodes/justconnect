@@ -141,7 +141,7 @@ export function applySnapshot(_state: ClientState, snapshot: Snapshot): ClientSt
   for (const session of snapshot.sessions) {
     next.sessionStates[session.id] = {
       ...emptySessionState(),
-      messages: snapshot.messages[session.id] ?? [],
+      messages: mergeMessages([], snapshot.messages[session.id] ?? []),
       status: snapshot.statuses[session.id] ?? session.status,
     };
   }
@@ -363,8 +363,22 @@ export function acceptSend(
       parts: serverMessage.parts.length > 0 ? serverMessage.parts : localParts,
     };
     const messages = [...view.messages];
-    if (index >= 0) messages[index] = message;
-    else if (!messages.some((m) => m.id === serverMessage.id)) messages.push(message);
+    const serverIndex = messages.findIndex((m) => m.id === serverMessage.id);
+    if (index >= 0) {
+      // An adapter may emit the event before the command result arrives. In
+      // that case the server copy is already in the transcript, so remove it
+      // instead of leaving two rows with the same id.
+      if (serverIndex >= 0 && serverIndex !== index) {
+        messages.splice(serverIndex, 1);
+        messages[index > serverIndex ? index - 1 : index] = message;
+      } else {
+        messages[index] = message;
+      }
+    } else if (serverIndex >= 0) {
+      messages[serverIndex] = message;
+    } else {
+      messages.push(message);
+    }
     const { [localID]: _s, ...localSendStatus } = view.localSendStatus;
     const { [localID]: _p, ...pendingSends } = view.pendingSends;
     return { ...view, messages, localSendStatus, pendingSends };

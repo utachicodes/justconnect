@@ -112,11 +112,11 @@ export function Chat({ jc }: { jc: JustConnect }) {
             <strong>{selected?.title ?? (jc.state.selectedSessionID ? "Session" : "New chat")}</strong>
             {selected?.directory && <small>{selected.directory}</small>}
           </div>
-          <button className="status-pill" onClick={() => setSheet("debug")} title="Open debug log">
+          <button className="status-button" onClick={() => setSheet("debug")} title="Open debug log">
             <span className={`status-dot ${statusLabel(jc)}`} /> {statusLabel(jc)}
           </button>
           <button
-            className="small-button primary"
+            className="small-button"
             onClick={() => void jc.createSession().catch(() => undefined)}
           >
             <Icon name="plus" size={14} /> New

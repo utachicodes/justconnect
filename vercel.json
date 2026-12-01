@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "installCommand": "npx --yes pnpm@12.6.0 install --frozen-lockfile",
-  "buildCommand": "pnpm --filter @justconnect/web build",
+  "buildCommand": "pnpm --filter @justconnect/protocol build && pnpm --filter @justconnect/core build && pnpm --filter @justconnect/web build",
   "outputDirectory": "apps/web/dist",
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
   "headers": [
