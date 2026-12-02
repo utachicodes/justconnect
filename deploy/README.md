@@ -43,9 +43,13 @@ vercel domains add justconnect.utachi.website
 ## Bridge
 
 ```bash
-justconnect \
-  --relay wss://jc-relay.utachi.website/ws \
-  --adapter opencode
+# ad hoc
+npx justconnect --relay wss://jc-relay.utachi.website/ws --adapter opencode
+
+# or, after a global install
+justconnect --relay wss://jc-relay.utachi.website/ws --adapter opencode
 ```
+
+Both flags are optional for the public deployment: `npx justconnect` already defaults to the public relay and OpenCode.
 
 Enter the printed six-digit code in <https://justconnect.utachi.website>.

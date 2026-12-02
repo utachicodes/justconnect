@@ -43,8 +43,10 @@ export class MyAdapter implements Adapter {
 Compile it to JS and run:
 
 ```bash
-justconnect --adapter /absolute/path/to/dist/index.js
+npx justconnect --adapter /absolute/path/to/dist/index.js
 ```
+
+In this checkout, use `pnpm dev:bridge -- --adapter /absolute/path/to/dist/index.js` after building.
 
 The module's **default export** must be a class whose constructor receives the bridge config `options` record (so `--dir`, `--server`, etc. can be forwarded).
 

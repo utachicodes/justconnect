@@ -2,12 +2,13 @@
 
 [![CI](https://github.com/utachicodes/justconnect/actions/workflows/ci.yml/badge.svg)](https://github.com/utachicodes/justconnect/actions/workflows/ci.yml)
 [![Web](https://img.shields.io/badge/web-justconnect.utachi.website-000000?logo=vercel&logoColor=white)](https://justconnect.utachi.website)
+[![npm](https://img.shields.io/npm/v/justconnect?logo=npm&logoColor=white)](https://www.npmjs.com/package/justconnect)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![pnpm](https://img.shields.io/badge/pnpm-12.6.0-F9AD00?logo=pnpm&logoColor=white)](https://pnpm.io)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Remote control for any AI coding agent. Run a small bridge next to your agent, pair a device with a six-digit code, and drive the session from a browser anywhere.
+Remote control for OpenCode. Run a small bridge next to it, pair a device with a six-digit code, and keep the same session from a browser anywhere. More agents are coming.
 
 ```text
   browser / PWA            cloud relay              your machine
@@ -54,6 +55,8 @@ Enter the code in the browser once and the device stays paired. The agent works 
 Run from a checkout instead of npx:
 
 ```bash
+pnpm install
+pnpm -r build
 pnpm dev:bridge -- --adapter opencode
 ```
 
@@ -65,7 +68,7 @@ justconnect --adapter generic
 
 ### Advanced
 
-Everything below is optional; the defaults above are meant to just work.
+Everything below is optional; the defaults above are meant to just work. These examples assume `justconnect` is installed globally — use `npx justconnect` instead when running it ad hoc.
 
 ```bash
 justconnect --relay ws://localhost:8787/ws   # self-hosted relay
@@ -79,6 +82,8 @@ Environment equivalents: `JUSTCONNECT_RELAY`, `JUSTCONNECT_WEB`, `JUSTCONNECT_CO
 OpenCode v1 servers are detected too. OpenCode v2 replaced questions with forms, which the adapter does not map yet; permissions are supported.
 
 ## Packages
+
+Only `justconnect` is published to npm. The `@justconnect/*` packages are internal workspace packages used to build it.
 
 | Path | Package | Role |
 | --- | --- | --- |
@@ -106,7 +111,7 @@ Messages are mutable projections, not append-only logs. Parts are upserted, delt
 Implement the `Adapter` interface from `@justconnect/core`, then pass a path to `--adapter`.
 
 ```bash
-justconnect --adapter /absolute/path/to/my-adapter.js
+npx justconnect --adapter /absolute/path/to/my-adapter.js
 ```
 
 An adapter exposes `start(ctx)`, `stop()`, session and message methods, and calls `ctx.emit("part.delta", ...)` as the agent streams. See [`docs/adapters.md`](docs/adapters.md) for the guide and a skeleton.
@@ -149,8 +154,10 @@ pnpm -r build  # typecheck and compile every workspace
 
 ## Roadmap
 
+See [TODO.md](TODO.md) for the full list. Near-term:
+
+- [ ] Voice and text input in any language (Wolof, Hausa, Bambara, and more)
 - [ ] iOS client reusing `@justconnect/protocol` with Swift Codable types
 - [ ] Redis-backed rooms for horizontal relay scaling
 - [ ] Push notifications when an agent asks a question
 - [ ] Resume token rotation and per-device revocation UI
-- [ ] Richer tool rendering and diff collapsing in the web client
