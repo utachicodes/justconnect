@@ -11,40 +11,29 @@
   "homepage": "https://justconnect.utachi.website",
   "keywords": ["opencode", "coding-agent", "ai", "remote", "cli", "bridge"],
   "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./engine": {
-      "types": "./dist/engine.d.ts",
-      "import": "./dist/engine.js"
-    }
-  },
   "bin": {
-    "justconnect": "./dist/index.js"
+    "justconnect": "./dist/cli.js"
   },
-  "files": ["dist"],
+  "files": ["dist/cli.js"],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && chmod +x dist/index.js",
+    "build": "tsc -p tsconfig.json --noEmit && esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --external:ws --outfile=dist/cli.js && chmod +x dist/cli.js",
     "dev": "tsx src/index.ts",
-    "start": "node dist/index.js",
+    "start": "node dist/cli.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@justconnect/adapter-cli": "workspace:*",
-    "@justconnect/adapter-opencode": "workspace:*",
-    "@justconnect/core": "workspace:*",
     "ws": "^8.18.3"
   },
   "devDependencies": {
+    "@justconnect/adapter-cli": "workspace:*",
+    "@justconnect/adapter-opencode": "workspace:*",
+    "@justconnect/core": "workspace:*",
     "@types/node": "^22.15.30",
     "@types/ws": "^8.18.1",
+    "esbuild": "^0.28.2",
     "tsx": "^4.20.3",
     "typescript": "^5.8.3"
   }
