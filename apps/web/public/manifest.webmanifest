@@ -1,11 +1,11 @@
 {
   "name": "justconnect",
   "short_name": "justconnect",
-  "description": "Remote control for any AI coding agent",
+  "description": "Remote control your OpenCode session from any browser",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b0c10",
-  "theme_color": "#0b0c10",
+  "background_color": "#16171a",
+  "theme_color": "#16171a",
   "icons": [
     {
       "src": "/icon.svg",
