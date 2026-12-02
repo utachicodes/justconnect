@@ -89,6 +89,9 @@ function PairCard({ jc }: { jc: JustConnect }) {
           <p className="pair-note">
             Run it where OpenCode is already running. It prints a six-digit code and keeps it fresh.
           </p>
+          <p className="pair-alt">
+            Or install once with <code>npm i -g justconnect</code>, then run <code>justconnect</code>.
+          </p>
         </div>
       </div>
 
