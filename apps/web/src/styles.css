@@ -82,7 +82,7 @@ code, pre { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
   width: min(660px, 100%);
   flex: 1;
   margin: 0 auto;
-  padding: clamp(56px, 10vh, 104px) 24px 48px;
+  padding: clamp(56px, 10vh, 104px) 24px 32px;
 }
 .eyebrow {
   margin: 0 0 18px;
