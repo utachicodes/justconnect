@@ -22,20 +22,23 @@ The bridge dials out to the relay, so the agent machine needs no inbound port an
 
 ## Quickstart
 
-Requirements: Node 20+, pnpm, and OpenCode running (`opencode` in any project).
+Requirements: Node 20+ and OpenCode running (`opencode` in any project).
 
 ```bash
-pnpm install
-pnpm -r build
-npm link ./packages/bridge   # once, puts `justconnect` on your PATH
-
-justconnect
+npx justconnect
 ```
 
 That is the whole setup. The bridge:
 
 - finds the OpenCode server OpenCode is already running (URL and password are read from OpenCode's own `service.json`), and
 - dials the public relay at `wss://jc-relay.utachi.website/ws`.
+
+Prefer a permanent command? Install it globally:
+
+```bash
+npm install -g justconnect
+justconnect
+```
 
 It prints a code:
 
@@ -48,7 +51,7 @@ It prints a code:
 
 Enter the code in the browser once and the device stays paired. The agent works in the directory you started the bridge from, like `opencode` itself; pass `--dir` to point it elsewhere.
 
-Run from a checkout instead of linking:
+Run from a checkout instead of npx:
 
 ```bash
 pnpm dev:bridge -- --adapter opencode
@@ -81,7 +84,7 @@ OpenCode v1 servers are detected too. OpenCode v2 replaced questions with forms,
 | --- | --- | --- |
 | `packages/protocol` | `@justconnect/protocol` | Vendor-neutral events, commands, snapshots, WebSocket envelopes. |
 | `packages/core` | `@justconnect/core` | Pure reducer, per-session state, adapter interface, backoff. Shared by bridge and web. |
-| `packages/bridge` | `@justconnect/bridge` | The `justconnect` CLI: config, relay client, command dispatch. |
+| `packages/bridge` | `justconnect` | The `justconnect` CLI: config, relay client, command dispatch. |
 | `packages/adapter-opencode` | `@justconnect/adapter-opencode` | OpenCode REST and SSE adapter. |
 | `packages/adapter-cli` | `@justconnect/adapter-cli` | Line-oriented CLI adapter with Codex, Aider, and Gemini presets. |
 | `services/relay` | `@justconnect/relay` | Pairing codes, rooms, event replay, command routing, heartbeats. |

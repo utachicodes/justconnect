@@ -1,6 +1,15 @@
 {
-  "name": "@justconnect/bridge",
+  "name": "justconnect",
   "version": "0.1.0",
+  "description": "Remote control your OpenCode session from any browser.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/utachicodes/justconnect.git",
+    "directory": "packages/bridge"
+  },
+  "homepage": "https://justconnect.utachi.website",
+  "keywords": ["opencode", "coding-agent", "ai", "remote", "cli", "bridge"],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -18,6 +27,9 @@
     "justconnect": "./dist/index.js"
   },
   "files": ["dist"],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json && chmod +x dist/index.js",
     "dev": "tsx src/index.ts",

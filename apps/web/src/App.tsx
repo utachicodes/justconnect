@@ -55,7 +55,7 @@ function Landing({ jc }: { jc: JustConnect }) {
 function PairCard({ jc }: { jc: JustConnect }) {
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
-  const startCommand = "justconnect";
+  const startCommand = "npx justconnect";
   const digits = code.replace(/\D/g, "");
   const busy = jc.status === "pairing" || jc.status === "connecting";
 

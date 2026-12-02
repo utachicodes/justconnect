@@ -8,7 +8,7 @@ export default defineConfig({
     alias: {
       "@justconnect/protocol": src("./packages/protocol/src/index.ts"),
       "@justconnect/core": src("./packages/core/src/index.ts"),
-      "@justconnect/bridge": src("./packages/bridge/src/index.ts"),
+      justconnect: src("./packages/bridge/src/index.ts"),
       "@justconnect/adapter-opencode": src("./packages/adapter-opencode/src/index.ts"),
       "@justconnect/adapter-cli": src("./packages/adapter-cli/src/index.ts"),
     },

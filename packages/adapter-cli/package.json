@@ -1,6 +1,22 @@
 {
   "name": "@justconnect/adapter-cli",
   "version": "0.1.0",
+  "description": "Line-oriented CLI adapter for justconnect with Codex, Aider, and Gemini presets.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/utachicodes/justconnect.git",
+    "directory": "packages/adapter-cli"
+  },
+  "homepage": "https://justconnect.utachi.website",
+  "keywords": [
+    "justconnect",
+    "cli",
+    "adapter",
+    "codex",
+    "aider",
+    "gemini"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,7 +30,9 @@
       "import": "./dist/presets.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
@@ -24,5 +42,8 @@
   },
   "devDependencies": {
     "typescript": "^5.8.3"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

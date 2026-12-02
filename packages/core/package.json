@@ -1,6 +1,19 @@
 {
   "name": "@justconnect/core",
   "version": "0.1.0",
+  "description": "Pure state reducer and adapter contracts shared by the justconnect bridge and web client.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/utachicodes/justconnect.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://justconnect.utachi.website",
+  "keywords": [
+    "justconnect",
+    "state",
+    "reducer"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -10,12 +23,17 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@justconnect/protocol": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
