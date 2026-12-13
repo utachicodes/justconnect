@@ -33,6 +33,8 @@ export interface Room {
   replay: Event[];
   bridge: SocketLike | null;
   viewers: Map<string, SocketLike>;
+  /** Disconnected viewer tokens that may still resume, mapped to their expiry (ms). */
+  resumableViewers: Map<string, number>;
   createdAt: number;
   expiresAt: number;
   lastSeq: number;
@@ -99,6 +101,7 @@ export class RoomRegistry {
       replay: [],
       bridge: null,
       viewers: new Map(),
+      resumableViewers: new Map(),
       createdAt: this.now(),
       expiresAt: this.now() + this.options.codeTTLms,
       lastSeq: 0,
@@ -115,6 +118,11 @@ export class RoomRegistry {
   byViewerToken(token: string): Room | undefined {
     for (const room of this.rooms.values()) {
       if (room.viewers.has(token)) return room;
+      const expiresAt = room.resumableViewers.get(token);
+      if (expiresAt !== undefined) {
+        if (expiresAt > this.now()) return room;
+        room.resumableViewers.delete(token);
+      }
     }
     return undefined;
   }
@@ -124,10 +132,14 @@ export class RoomRegistry {
     room.offline = false;
   }
 
-  detachBridge(room: Room): void {
+  detachBridge(room: Room, socket?: SocketLike): boolean {
+    // A reconnect may already have replaced this socket; its late close
+    // must not detach the live bridge.
+    if (socket && room.bridge !== socket) return false;
     room.bridge = null;
     room.offline = true;
     room.expiresAt = Math.max(room.expiresAt, this.now() + this.options.resumeGraceMs);
+    return true;
   }
 
   pair(code: string, socket: SocketLike): { room: Room; token: string } {
@@ -144,12 +156,27 @@ export class RoomRegistry {
   resume(token: string, socket: SocketLike): { room: Room; token: string } {
     const room = this.byViewerToken(token);
     if (!room) throw new Error("Session expired. Pair again with the code.");
+    room.resumableViewers.delete(token);
     room.viewers.set(token, socket);
     return { room, token };
   }
 
+  /**
+   * A viewer socket disconnected. Free the live slot but keep the token
+   * resumable for the grace window, mirroring detachBridge. When the
+   * socket is given, only detach it if it is still the registered one —
+   * a late close from a socket superseded by resume() is a no-op.
+   */
+  detachViewer(room: Room, token: string, socket?: SocketLike): boolean {
+    if (socket && room.viewers.get(token) !== socket) return false;
+    if (!room.viewers.delete(token)) return false;
+    room.resumableViewers.set(token, this.now() + this.options.resumeGraceMs);
+    return true;
+  }
+
   removeViewer(room: Room, token: string): void {
     room.viewers.delete(token);
+    room.resumableViewers.delete(token);
   }
 
   applySnapshot(room: Room, snapshot: Snapshot): void {
@@ -158,18 +185,30 @@ export class RoomRegistry {
     room.lastSeq = Math.max(room.lastSeq, snapshot.seq);
   }
 
-  pushEvent(room: Room, event: Event): void {
+  /**
+   * Buffer an event for replay. Returns false when the event is dropped:
+   * at or below the current snapshot seq (already covered by the
+   * snapshot) or a duplicate of a seq already buffered. Callers must not
+   * broadcast dropped events live either.
+   */
+  pushEvent(room: Room, event: Event): boolean {
+    if (room.snapshot && event.seq <= room.snapshot.seq) return false;
+    if (room.replay.some((buffered) => buffered.seq === event.seq)) return false;
     room.replay.push(event);
     room.lastSeq = Math.max(room.lastSeq, event.seq);
     if (room.replay.length > this.options.maxReplay) {
       room.replay.splice(0, room.replay.length - this.options.maxReplay);
     }
+    return true;
   }
 
   /** Drop rooms that can never be paired or resumed again. */
   cleanup(): number {
     let removed = 0;
     for (const [code, room] of this.rooms) {
+      for (const [token, expiresAt] of room.resumableViewers) {
+        if (expiresAt <= this.now()) room.resumableViewers.delete(token);
+      }
       if (!room.bridge && room.viewers.size === 0 && this.now() > room.expiresAt) {
         this.rooms.delete(code);
         removed += 1;

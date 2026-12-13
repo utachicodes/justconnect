@@ -53,8 +53,9 @@ export function createRelay(options: RelayOptions): RelayInstance {
   const wss = new WebSocketServer({ server, path: "/ws" });
   const registry = new RoomRegistry(options, Date.now);
   const clients = new Set<Client>();
-  /** command id → viewer token, so results go to the device that asked. */
+  /** (room id, command id) → viewer token, so results go to the device that asked. */
   const commandOwners = new Map<string, string>();
+  const ownerKey = (roomID: string, commandID: string): string => `${roomID}\0${commandID}`;
   const startedAt = Date.now();
 
   app.use((_req, res, next) => {
@@ -89,6 +90,10 @@ export function createRelay(options: RelayOptions): RelayInstance {
   function handleBridge(client: Client, raw: BridgeToRelay): void {
     const room = client.room;
     if (!room) return error(client.ws, "Bridge is not registered.");
+    // Only the currently attached bridge socket may drive the room. A
+    // superseded socket (reconnect not yet closed here) would otherwise
+    // overwrite the fresh snapshot with stale state.
+    if (room.bridge !== client.ws) return;
     switch (raw.t) {
       case "snapshot":
         if (!isObject(raw.snapshot) || typeof raw.snapshot.seq !== "number") {
@@ -104,19 +109,22 @@ export function createRelay(options: RelayOptions): RelayInstance {
         if (!isObject(event) || typeof event.seq !== "number" || typeof event.type !== "string") {
           return error(client.ws, "Malformed event.");
         }
-        registry.pushEvent(room, event);
+        // Stale (covered by the snapshot) and duplicate events are dropped
+        // from replay and must not be broadcast live either.
+        if (!registry.pushEvent(room, event)) break;
         broadcastViewers(room, { t: "event", event }, client.ws);
         break;
       }
       case "result": {
-        const owner = commandOwners.get(raw.result.id);
-        if (owner) {
-          commandOwners.delete(raw.result.id);
-          const socket = room.viewers.get(owner);
-          if (socket) send(socket as WebSocket, { t: "result", result: raw.result });
-        } else {
-          broadcastViewers(room, { t: "result", result: raw.result });
-        }
+        const key = ownerKey(room.id, raw.result.id);
+        const owner = commandOwners.get(key);
+        // Results are correlated by id and returned only to the viewer that
+        // issued the command. An unknown or duplicate id has no issuer in
+        // this room — drop it rather than broadcasting it to every viewer.
+        if (!owner) break;
+        commandOwners.delete(key);
+        const socket = room.viewers.get(owner);
+        if (socket) send(socket as WebSocket, { t: "result", result: raw.result });
         break;
       }
       case "ping":
@@ -138,7 +146,7 @@ export function createRelay(options: RelayOptions): RelayInstance {
             result: { id: raw.command.id, ok: false, error: "Bridge is offline." },
           });
         }
-        commandOwners.set(raw.command.id, client.token!);
+        commandOwners.set(ownerKey(room.id, raw.command.id), client.token!);
         send(room.bridge as WebSocket, { t: "command", command: raw.command });
         break;
       }
@@ -262,17 +270,20 @@ export function createRelay(options: RelayOptions): RelayInstance {
       clearTimeout(roleTimer);
       clients.delete(client);
       if (client.role === "bridge" && client.room) {
-        registry.detachBridge(client.room);
-        broadcastViewers(client.room, { t: "bridge.offline", offline: true });
-        for (const [id, token] of commandOwners) {
-          if (client.room!.viewers.has(token)) commandOwners.delete(id);
+        // Only detach (and notify viewers) when this socket is still the
+        // room's bridge; a late close from a superseded socket is a no-op.
+        // Pending command owners are kept so results arriving after a
+        // reconnect still route to the viewer that issued them.
+        if (registry.detachBridge(client.room, client.ws)) {
+          broadcastViewers(client.room, { t: "bridge.offline", offline: true });
         }
       }
       if (client.role === "viewer" && client.room && client.token) {
-        registry.removeViewer(client.room, client.token);
-        for (const [id, token] of commandOwners) {
-          if (token === client.token) commandOwners.delete(id);
-        }
+        // Keep the token resumable for the grace window (mirroring bridge
+        // detach) instead of unpairing on every disconnect. Owner entries
+        // are likewise kept so a result arriving after resume still
+        // reaches only the issuing viewer.
+        registry.detachViewer(client.room, client.token, client.ws);
       }
     });
 
