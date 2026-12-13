@@ -142,7 +142,14 @@ export function applySnapshot(_state: ClientState, snapshot: Snapshot): ClientSt
     agent: snapshot.agent,
     models: snapshot.models,
     sessions: snapshot.sessions,
-    selectedSessionID: snapshot.selectedSessionID ?? snapshot.sessions[0]?.id ?? null,
+    // Prefer an active session for the default selection; an archived
+    // session is only selected when every session is archived (or the
+    // snapshot explicitly selected one).
+    selectedSessionID:
+      snapshot.selectedSessionID ??
+      snapshot.sessions.find((s) => s.archivedAt === undefined)?.id ??
+      snapshot.sessions[0]?.id ??
+      null,
     lastSeq: snapshot.seq,
   };
   for (const session of snapshot.sessions) {

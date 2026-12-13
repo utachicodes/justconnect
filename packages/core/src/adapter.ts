@@ -51,6 +51,13 @@ export interface Adapter {
   listSessions(): Promise<Session[]>;
   createSession(input: { title?: string; directory?: string }): Promise<Session>;
   archiveSession(sessionID: string): Promise<void>;
+  /**
+   * Unarchive a session and return it with `archivedAt` cleared. Throw a
+   * clear error when the underlying platform cannot restore sessions (the
+   * bridge surfaces it as the command result error); never resolve while
+   * the session is still archived upstream.
+   */
+  restoreSession(sessionID: string): Promise<Session>;
   listMessages(sessionID: string): Promise<Message[]>;
   listModels(): Promise<ModelInfo[]>;
 

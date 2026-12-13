@@ -33,6 +33,15 @@ describe("OpenCode v2 wire mapping", () => {
     expect(toSession({ id: "s2", time: { created: 1 } }).title).toBe("Untitled");
   });
 
+  it("maps time.archived to archivedAt and leaves active sessions unflagged", () => {
+    const archived = toSession({
+      id: "s9", title: "Old", time: { created: 100, updated: 200, archived: 777 },
+    });
+    expect(archived.archivedAt).toBe(777);
+    const active = toSession({ id: "s10", time: { created: 100, updated: 200 } });
+    expect(active.archivedAt).toBeUndefined();
+  });
+
   it("maps statuses", () => {
     expect(toStatus({ type: "busy" })).toEqual({ status: "busy" });
     expect(toStatus({ type: "retry", message: "Slow down", attempt: 3, next: 900 })).toEqual({

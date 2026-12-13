@@ -13,6 +13,7 @@ export type Command =
       properties: { title?: string; directory?: string };
     })
   | (CommandMeta & { type: "session.archive"; properties: { sessionID: string } })
+  | (CommandMeta & { type: "session.restore"; properties: { sessionID: string } })
   | (CommandMeta & { type: "session.select"; properties: { sessionID: string } })
   | (CommandMeta & {
       type: "message.send";

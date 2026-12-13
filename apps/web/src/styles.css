@@ -389,6 +389,27 @@ code, pre { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
 .session-copy small { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-row .icon-button { opacity: 0; }
 .session-row:hover .icon-button { opacity: 1; }
+.archived-toggle {
+  display: flex; align-items: center; gap: 6px;
+  width: 100%; min-height: 44px; padding: 0 10px;
+  border: 0; border-radius: 8px; background: none;
+  color: var(--muted); font-size: 12px; font-weight: 600; text-align: left;
+}
+.archived-toggle:hover { color: var(--text); background: var(--surface); }
+.archived-chevron { display: inline-flex; transition: transform 0.15s ease; }
+.archived-chevron.open { transform: rotate(90deg); }
+.archived-row { cursor: default; }
+.archived-row .session-copy strong { color: var(--muted); }
+.restore-button {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 8px; background: transparent;
+  color: var(--text); font-size: 12px; font-weight: 500;
+}
+.restore-button:hover { background: var(--surface-2); }
+@media (prefers-reduced-motion: reduce) {
+  .archived-chevron { transition: none; }
+}
 .status-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--faint); }
 .status-dot.idle, .status-dot.connected, .status-dot.ready { background: var(--ok); }
 .status-dot.busy, .status-dot.retry, .status-dot.connecting, .status-dot.pairing { background: var(--warn); }

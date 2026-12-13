@@ -82,7 +82,10 @@ export class BridgeEngine {
     this.emit("hello", { agent: adapter.info(), models });
     const selected = sessions.find((session) => session.id === this.options.config.options.sessionID);
     if (selected) this.state = selectSession(this.state, selected.id);
-    else if (sessions[0]) this.state = selectSession(this.state, sessions[0].id);
+    else {
+      const firstActive = sessions.find((session) => session.archivedAt === undefined) ?? sessions[0];
+      if (firstActive) this.state = selectSession(this.state, firstActive.id);
+    }
     await this.loadHistory(this.state.selectedSessionID);
   }
 
@@ -246,16 +249,37 @@ export class BridgeEngine {
       }
       case "session.archive": {
         const p = command.properties;
-        // Capture before emitting: session.remove already clears a selection
-        // pointing at the archived session, so checking afterwards never fires.
+        // Capture before emitting: the archived upsert below must not lose
+        // track of a selection pointing at the archived session.
         const wasSelected = this.state.selectedSessionID === p.sessionID;
         await adapter.archiveSession(p.sessionID);
-        this.emit("session.remove", { sessionID: p.sessionID });
+        // Archived sessions stay in the projection (flagged, not removed) so
+        // clients can list and restore them. The adapter may already have
+        // emitted its own upsert; the reducer upserts by id, so this is safe.
+        const existing = this.state.sessions.find((s) => s.id === p.sessionID);
+        if (existing) {
+          this.emit("session.upsert", {
+            session: { ...existing, archivedAt: existing.archivedAt ?? Date.now() },
+          });
+        } else {
+          this.emit("session.remove", { sessionID: p.sessionID });
+        }
         if (wasSelected) {
-          const next = this.state.sessions.find((s) => s.id !== p.sessionID);
+          const next = this.state.sessions.find(
+            (s) => s.id !== p.sessionID && s.archivedAt === undefined,
+          );
           this.state = selectSession(this.state, next?.id ?? null);
         }
         return { ok: true };
+      }
+      case "session.restore": {
+        const p = command.properties;
+        const restored = await adapter.restoreSession(p.sessionID);
+        const session = { ...restored };
+        delete session.archivedAt;
+        this.emit("session.upsert", { session });
+        await this.loadHistory(session.id);
+        return session;
       }
       case "session.select": {
         const p = command.properties;

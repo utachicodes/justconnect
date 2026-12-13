@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Session } from "@justconnect/core";
+import { partitionSessions, type Session } from "@justconnect/core";
 import { Composer } from "./Composer.js";
 import { Icon } from "./icons.js";
 import { MessageList } from "./MessageList.js";
@@ -26,6 +26,7 @@ export function Chat({ jc }: { jc: JustConnect }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [search, setSearch] = useState("");
+  const [archivedOpen, setArchivedOpen] = useState(false);
   const [model, setModel] = useState<{ id: string; provider: string } | null>(null);
 
   const sessions = useMemo(() => {
@@ -38,6 +39,10 @@ export function Chat({ jc }: { jc: JustConnect }) {
     );
   }, [jc.state.sessions, search]);
 
+  const { active, archived } = useMemo(() => partitionSessions(sessions), [sessions]);
+  // Searching expands Archived so matches there are never hidden behind the fold.
+  const showArchived = archivedOpen || search.trim().length > 0;
+
   const selected = jc.state.sessions.find((session) => session.id === jc.state.selectedSessionID);
   const modelName = model?.id ?? "Model";
 
@@ -48,6 +53,14 @@ export function Chat({ jc }: { jc: JustConnect }) {
 
   const createNewSession = () => {
     void jc.createSession().catch(() => undefined);
+  };
+
+  const restore = (session: Session) => {
+    // Surface adapter errors (e.g. an agent that cannot unarchive) instead
+    // of swallowing them, so a failed restore never looks like a dead button.
+    void jc.sendCommand("session.restore", { sessionID: session.id }).catch((cause) => {
+      jc.setError(cause instanceof Error ? cause.message : String(cause));
+    });
   };
 
   const { createSession } = jc;
@@ -81,8 +94,15 @@ export function Chat({ jc }: { jc: JustConnect }) {
           <input placeholder="Search sessions" value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
         <div className="session-list">
-          {sessions.length === 0 && <p className="muted sidebar-empty">No sessions yet.</p>}
-          {sessions.map((session) => (
+          {sessions.length === 0 && (
+            <p className="muted sidebar-empty">
+              {search.trim() ? "No sessions match your search." : "No sessions yet."}
+            </p>
+          )}
+          {active.length === 0 && archived.length > 0 && (
+            <p className="muted sidebar-empty">No active sessions.</p>
+          )}
+          {active.map((session) => (
             <div
               key={session.id}
               className={`session-row ${session.id === jc.state.selectedSessionID ? "selected" : ""}`}
@@ -108,6 +128,37 @@ export function Chat({ jc }: { jc: JustConnect }) {
               </button>
             </div>
           ))}
+          {archived.length > 0 && (
+            <>
+              <button
+                className="archived-toggle"
+                aria-expanded={showArchived}
+                onClick={() => setArchivedOpen((open) => !open)}
+              >
+                <span className={`archived-chevron ${showArchived ? "open" : ""}`}>
+                  <Icon name="chevron" size={14} />
+                </span>
+                <span>Archived ({archived.length})</span>
+              </button>
+              {showArchived &&
+                archived.map((session) => (
+                  <div key={session.id} className="session-row archived-row">
+                    <span className={`status-dot ${session.status}`} />
+                    <span className="session-copy">
+                      <strong>{session.title}</strong>
+                      {session.directory && <small>{session.directory}</small>}
+                    </span>
+                    <button
+                      className="restore-button"
+                      aria-label={`Restore ${session.title}`}
+                      onClick={() => restore(session)}
+                    >
+                      <Icon name="refresh" size={14} /> Restore
+                    </button>
+                  </div>
+                ))}
+            </>
+          )}
         </div>
         <div className="sidebar-footer">
           <div className="agent-line">
