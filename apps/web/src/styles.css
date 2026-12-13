@@ -547,6 +547,24 @@ code, pre { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
 .factory-send { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px; }
 .factory-actions .small-button { min-height: 44px; padding: 0 16px; }
 
+/* Dictation (Siri-style voice input; hidden entirely when unsupported) */
+.dictation-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.dictation-lang {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  color: var(--faint); font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.dictation-lang:hover { background: var(--surface-2); }
+.dictation-status { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--faint); }
+.dictation-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); animation: dictation-pulse 1.2s ease-in-out infinite; }
+.dictation-error { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--danger); }
+.mic-button { min-width: 44px; min-height: 44px; }
+.mic-button.listening { color: #fff; background: var(--danger); border-radius: 50%; animation: dictation-pulse 1.2s ease-in-out infinite; }
+@keyframes dictation-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .dictation-dot, .mic-button.listening { animation: none; }
+}
+
 /* Composer */
 .composer-wrap { width: 100%; max-width: 720px; margin: 0 auto; padding: 8px 24px 24px; }
 .attachment-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }

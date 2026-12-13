@@ -1,8 +1,16 @@
-import { useRef, useState } from "react";
-import type { FilePart } from "@justconnect/core";
+import { useCallback, useRef, useState } from "react";
+import {
+  DICTATION_LANGUAGES,
+  appendFinal,
+  withInterim,
+  type FilePart,
+} from "@justconnect/core";
 import { FactoryBar } from "./FactoryBar.js";
 import { Icon } from "./icons.js";
+import { useDictation } from "./useDictation.js";
 import type { JustConnect } from "./useJustConnect.js";
+
+const DICTATION_LANG_KEY = "justconnect.dictationLang";
 
 function toDataURL(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -33,7 +41,23 @@ export function Composer({
   const sessionID = jc.state.selectedSessionID;
   const busy = jc.state.sessionStates[sessionID ?? ""]?.status === "busy";
 
+  const [dictationLang, setDictationLang] = useState<string>(
+    () => localStorage.getItem(DICTATION_LANG_KEY) ?? DICTATION_LANGUAGES[0]!.id,
+  );
+  const appendDictation = useCallback((segment: string) => {
+    setText((current) => appendFinal(current, segment));
+  }, []);
+  const dictation = useDictation(appendDictation, dictationLang);
+  const cycleDictationLang = () => {
+    const ids = DICTATION_LANGUAGES.map((lang) => lang.id);
+    const next = ids[(ids.indexOf(dictationLang) + 1) % ids.length]!;
+    setDictationLang(next);
+    localStorage.setItem(DICTATION_LANG_KEY, next);
+  };
+  const dictationLanguage = DICTATION_LANGUAGES.find((lang) => lang.id === dictationLang);
+
   const send = () => {
+    dictation.stop();
     const trimmed = text.trim();
     if (!trimmed && attachments.length === 0) return;
     void jc.sendMessage(trimmed, attachments, model, provider);
@@ -59,6 +83,37 @@ export function Composer({
   return (
     <div className="composer-wrap">
       <FactoryBar jc={jc} model={model} provider={provider} />
+      {dictation.supported && (
+        <div className="dictation-row">
+          <button
+            type="button"
+            className="dictation-lang"
+            onClick={cycleDictationLang}
+            aria-label={`Dictation language: ${dictationLanguage?.label}. Tap to change.`}
+            title="Dictation language"
+          >
+            <Icon name="mic" size={13} /> {dictationLanguage?.label}
+          </button>
+          {dictation.listening && (
+            <span className="dictation-status" role="status">
+              <span className="dictation-dot" aria-hidden="true" /> Listening… tap the mic to stop
+            </span>
+          )}
+          {dictation.error && (
+            <span className="dictation-error" role="alert">
+              {dictation.error}
+              <button
+                type="button"
+                className="icon-button small"
+                aria-label="Dismiss dictation error"
+                onClick={() => dictation.setError("")}
+              >
+                <Icon name="x" size={12} />
+              </button>
+            </span>
+          )}
+        </div>
+      )}
       {attachments.length > 0 && (
         <div className="attachment-row">
           {attachments.map((attachment) => (
@@ -95,8 +150,8 @@ export function Composer({
           ref={inputRef}
           className="composer-input"
           rows={1}
-          placeholder="Message your agent"
-          value={text}
+          placeholder={dictation.listening ? "Listening… speak now" : "Message your agent"}
+          value={withInterim(text, dictation.interim)}
           onChange={(event) => setText(event.target.value)}
           onInput={(event) => {
             const el = event.currentTarget;
@@ -110,6 +165,17 @@ export function Composer({
             }
           }}
         />
+        {dictation.supported && (
+          <button
+            type="button"
+            className={`icon-button mic-button${dictation.listening ? " listening" : ""}`}
+            aria-label={dictation.listening ? "Stop dictation" : "Dictate message"}
+            aria-pressed={dictation.listening}
+            onClick={dictation.toggle}
+          >
+            <Icon name="mic" size={18} />
+          </button>
+        )}
         <button className="model-button" onClick={onPickModel} title="Choose model">
           {modelName} <Icon name="chevron" size={12} />
         </button>
