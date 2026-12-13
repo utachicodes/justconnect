@@ -349,29 +349,30 @@ describe("loadOrCreateConfig invalid and corrupt input", () => {
     }
   });
 
-  it("accepts invalid relay, code, adapter, and option values as-is (no validation)", () => {
+  it("passes through non-empty invalid values as-is (no deep validation)", () => {
     const config = loadOrCreateConfig({
       relay: "not-a-url",
       code: "abc",
-      adapter: "",
+      adapter: "custom",
       timeout: "notanumber",
     });
 
     expect(config.relay).toBe("not-a-url");
     expect(config.code).toBe("abc");
-    expect(config.adapter).toBe("");
+    expect(config.adapter).toBe("custom");
     expect(config.options).toEqual({ timeout: "notanumber" });
     expect(readSaved()).toEqual(config);
   });
 
-  it("lets an empty-string arg win over the env and saved fallbacks", () => {
+  it("treats empty-string CLI args as unset (consistent with env), so fallbacks win", () => {
     process.env.JUSTCONNECT_RELAY = "wss://env.example/ws";
-    writeSaved(JSON.stringify({ relay: "wss://saved.example/ws", code: "111111" }));
+    writeSaved(JSON.stringify({ relay: "wss://saved.example/ws", code: "111111", adapter: "saved-adapter" }));
 
-    const config = loadOrCreateConfig({ relay: "", code: "" });
+    const config = loadOrCreateConfig({ relay: "", code: "", adapter: "  " });
 
-    expect(config.relay).toBe("");
-    expect(config.code).toBe("");
+    expect(config.relay).toBe("wss://saved.example/ws");
+    expect(config.code).toBe("111111");
+    expect(config.adapter).toBe("saved-adapter");
   });
 
   it("propagates the write error when the config path is a directory", () => {
