@@ -31,8 +31,11 @@ export function parseArgs(argv: string[]): Record<string, string | boolean> {
   return result;
 }
 
-const stringValue = (value: string | boolean | undefined): string | undefined =>
-  typeof value === "string" ? value : undefined;
+const stringValue = (value: string | boolean | undefined): string | undefined => {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? value : undefined;
+};
 
 export function loadOrCreateConfig(args: Record<string, string | boolean>): BridgeConfig {
   let saved: Partial<BridgeConfig> = {};
@@ -57,14 +60,18 @@ export function loadOrCreateConfig(args: Record<string, string | boolean>): Brid
     if (value !== undefined) options[key] = value;
   }
 
+  const relay =
+    stringValue(args.relay) ??
+    (typeof saved.relay === "string" && saved.relay.trim() ? saved.relay : undefined) ??
+    (process.env.JUSTCONNECT_RELAY?.trim() || "wss://jc-relay.utachi.website/ws");
+  const adapter = stringValue(args.adapter) ?? (typeof saved.adapter === "string" && saved.adapter.trim() ? saved.adapter : undefined) ?? "opencode";
+  const code = stringValue(args.code) ?? (typeof saved.code === "string" && saved.code.trim() ? saved.code : undefined) ?? randomInt(0, 1_000_000).toString().padStart(6, "0");
+
   const config: BridgeConfig = {
-    relay:
-      stringValue(args.relay) ??
-      saved.relay ??
-      (process.env.JUSTCONNECT_RELAY || "wss://jc-relay.utachi.website/ws"),
-    code: stringValue(args.code) ?? saved.code ?? randomInt(0, 1_000_000).toString().padStart(6, "0"),
+    relay,
+    code,
     token: saved.token ?? randomBytes(24).toString("hex"),
-    adapter: stringValue(args.adapter) ?? saved.adapter ?? "opencode",
+    adapter,
     options,
   };
 
