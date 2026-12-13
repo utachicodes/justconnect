@@ -7,8 +7,6 @@ import {
   type Capabilities,
   type Message,
   type ModelInfo,
-  type PermissionRequest,
-  type QuestionRequest,
   type SendInput,
   type Session,
   type ToolPart,
@@ -97,7 +95,7 @@ export class CliAdapter implements Adapter {
     this.ctx?.emit("session.remove", { sessionID });
   }
 
-  async listMessages(_sessionID: string): Promise<Message[]> {
+  async listMessages(): Promise<Message[]> {
     return [];
   }
 
@@ -112,15 +110,15 @@ export class CliAdapter implements Adapter {
     this.ctx?.emit("status.change", { sessionID, status: "idle" });
   }
 
-  async replyPermission(_request: PermissionRequest, _reply: string): Promise<void> {
+  async replyPermission(): Promise<void> {
     throw new Error("This CLI adapter does not support interactive permissions.");
   }
 
-  async replyQuestion(_request: QuestionRequest, _answers: string[][]): Promise<void> {
+  async replyQuestion(): Promise<void> {
     throw new Error("This CLI adapter does not support interactive questions.");
   }
 
-  async rejectQuestion(_request: QuestionRequest): Promise<void> {
+  async rejectQuestion(): Promise<void> {
     throw new Error("This CLI adapter does not support interactive questions.");
   }
 
@@ -219,7 +217,7 @@ export class CliAdapter implements Adapter {
         if (!line) continue;
         if (this.preset.parseMode === "jsonl") {
           try {
-            const value = JSON.parse(line) as Record<string, any>;
+            const value = JSON.parse(line) as Record<string, unknown>;
             for (const delta of this.preset.mapJson?.(value) ?? []) applyDelta(delta);
           } catch {
             ctx.log("debug", "Non-JSON CLI line", line.slice(0, 200));
@@ -245,7 +243,7 @@ export class CliAdapter implements Adapter {
           // Trailing line without a newline.
           if (this.preset.parseMode === "jsonl") {
             try {
-              const value = JSON.parse(buffer.trim()) as Record<string, any>;
+              const value = JSON.parse(buffer.trim()) as Record<string, unknown>;
               for (const delta of this.preset.mapJson?.(value) ?? []) applyDelta(delta);
             } catch {
               ctx.log("debug", "Non-JSON CLI tail", buffer.slice(0, 200));

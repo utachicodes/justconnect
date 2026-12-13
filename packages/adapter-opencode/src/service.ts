@@ -9,7 +9,7 @@ export interface DiscoveredServer {
   source: string;
 }
 
-export interface ServerCandidate extends DiscoveredServer {}
+export type ServerCandidate = DiscoveredServer;
 
 const readJSON = (path: string): Record<string, unknown> | undefined => {
   try {

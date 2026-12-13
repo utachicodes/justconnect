@@ -1,7 +1,6 @@
 import WebSocket from "ws";
 import {
   applyEvent,
-  applySnapshot,
   createBackoff,
   emptyClientState,
   findPermission,
@@ -230,10 +229,8 @@ export class BridgeEngine {
 
   private async dispatch(command: Command): Promise<unknown> {
     const { adapter } = this.options;
-    // The switch below dispatches on `type`; properties are validated by the
-    // protocol type at the boundary, so a single loose view avoids repeating
-    // the discriminated union in every branch.
-    const p = command.properties as Record<string, any>;
+    // The switch dispatches on `type`, so `command.properties` is narrowed to
+    // that command's property shape in each branch.
     switch (command.type) {
       case "session.list": {
         const sessions = await adapter.listSessions();
@@ -241,12 +238,14 @@ export class BridgeEngine {
         return sessions;
       }
       case "session.create": {
+        const p = command.properties;
         const session = await adapter.createSession(p);
         this.emit("session.upsert", { session });
         this.state = selectSession(this.state, session.id);
         return session;
       }
       case "session.archive": {
+        const p = command.properties;
         await adapter.archiveSession(p.sessionID);
         this.emit("session.remove", { sessionID: p.sessionID });
         if (this.state.selectedSessionID === p.sessionID) {
@@ -255,11 +254,14 @@ export class BridgeEngine {
         }
         return { ok: true };
       }
-      case "session.select":
+      case "session.select": {
+        const p = command.properties;
         this.state = selectSession(this.state, p.sessionID);
         await this.loadHistory(p.sessionID);
         return { ok: true };
+      }
       case "message.send": {
+        const p = command.properties;
         let sessionID = p.sessionID ?? this.state.selectedSessionID ?? undefined;
         if (!sessionID) {
           const session = await adapter.createSession({ directory: p.directory });
@@ -280,11 +282,14 @@ export class BridgeEngine {
         this.emit("message.upsert", { message });
         return message;
       }
-      case "message.abort":
+      case "message.abort": {
+        const p = command.properties;
         await adapter.abort(p.sessionID);
         this.emit("status.change", { sessionID: p.sessionID, status: "idle" });
         return { ok: true };
+      }
       case "permission.reply": {
+        const p = command.properties;
         const found = findPermission(this.state, p.requestID);
         if (!found) throw new Error("Permission request not found.");
         await adapter.replyPermission(found.request, p.reply);
@@ -296,6 +301,7 @@ export class BridgeEngine {
         return { ok: true };
       }
       case "question.reply": {
+        const p = command.properties;
         const found = findQuestion(this.state, p.requestID);
         if (!found) throw new Error("Question request not found.");
         await adapter.replyQuestion(found.request, p.answers);
@@ -307,6 +313,7 @@ export class BridgeEngine {
         return { ok: true };
       }
       case "question.reject": {
+        const p = command.properties;
         const found = findQuestion(this.state, p.requestID);
         if (!found) throw new Error("Question request not found.");
         await adapter.rejectQuestion(found.request);

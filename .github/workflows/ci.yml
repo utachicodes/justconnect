@@ -19,5 +19,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @justconnect/web lint
+      - run: pnpm lint:node
       - run: pnpm -r build
       - run: pnpm test

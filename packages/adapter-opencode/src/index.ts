@@ -27,14 +27,13 @@ import {
   partID,
   toMessage as toMessageV2,
   toModels as toModelsV2,
-  toPart as toPartV2,
   toPermission as toPermissionV2,
   toSession as toSessionV2,
   toStatus as toStatusV2,
 } from "./wire-v2.js";
 import { resolveServers, type ServerCandidate } from "./service.js";
 
-type Wire = Record<string, any>;
+type Wire = Record<string, unknown>;
 const text = (value: unknown, fallback = ""): string =>
   typeof value === "string" ? value : fallback;
 const obj = (value: unknown): Wire => (typeof value === "object" && value !== null ? (value as Wire) : {});
@@ -350,7 +349,7 @@ export class OpenCodeAdapter implements Adapter {
       case "session.error":
         ctx.emit("error", {
           ...(p.sessionID ? { sessionID: text(p.sessionID) } : {}),
-          message: text(obj(p.error).data?.message ?? obj(p.error).name, "Session error"),
+          message: text(obj(obj(p.error).data).message ?? obj(p.error).name, "Session error"),
         });
         break;
       default:
@@ -719,7 +718,8 @@ export class OpenCodeAdapter implements Adapter {
       const inbox = obj(result.data);
       const id = text(inbox.id) || `local-${Date.now().toString(36)}`;
       this.userMessages.add(id);
-      const createdAt = typeof obj(inbox.time).created === "number" ? obj(inbox.time).created : Date.now();
+      const createdRaw = obj(inbox.time).created;
+      const createdAt = typeof createdRaw === "number" ? createdRaw : Date.now();
       const parts: Part[] = [
         ...input.attachments,
         ...(input.text ? [{ id: partID(id, "text", 0), type: "text" as const, text: input.text }] : []),

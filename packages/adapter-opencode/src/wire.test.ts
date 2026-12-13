@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   toMessage,
   toModels,
-  toPart,
   toPermission,
   toQuestion,
   toSession,

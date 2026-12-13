@@ -12,7 +12,7 @@ import type {
  * Mapping for the OpenCode v2 HTTP API (`/api/*`). Shapes are vendor-owned;
  * keep this boundary intentionally loose, like `wire.ts` does for v1.
  */
-type Wire = Record<string, any>;
+type Wire = Record<string, unknown>;
 
 const text = (value: unknown, fallback = ""): string =>
   typeof value === "string" ? value : fallback;
