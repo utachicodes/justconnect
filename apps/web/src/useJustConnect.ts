@@ -42,7 +42,7 @@ function defaultRelayURL(): string {
 }
 
 export function useJustConnect() {
-  const relayURL = useRef(defaultRelayURL()).current;
+  const [relayURL] = useState(defaultRelayURL);
   const [state, setState] = useState<ClientState>(emptyClientState);
   const [status, setStatus] = useState<ConnectionStatus>("idle");
   const [paired, setPaired] = useState(false);
@@ -74,7 +74,7 @@ export function useJustConnect() {
 
   const initialize = useCallback((initial?: ViewerToRelay) => connectRef.current(initial), []);
 
-  connectRef.current = (initial?: ViewerToRelay) => {
+  const connect = (initial?: ViewerToRelay) => {
     if (manualClose.current) return;
     if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
     const ws = new WebSocket(relayURL);
@@ -162,6 +162,12 @@ export function useJustConnect() {
       }
     };
   };
+
+  // Publish the latest connect closure post-commit (declared before the
+  // mount effect below, so initialize() always sees the real function).
+  useEffect(() => {
+    connectRef.current = connect;
+  });
 
   useEffect(() => {
     manualClose.current = false;

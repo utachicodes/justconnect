@@ -50,6 +50,7 @@ export function Chat({ jc }: { jc: JustConnect }) {
     void jc.createSession().catch(() => undefined);
   };
 
+  const { createSession } = jc;
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "n") return;
@@ -57,11 +58,11 @@ export function Chat({ jc }: { jc: JustConnect }) {
       if (event.repeat || event.defaultPrevented) return;
       if (isTypingTarget(event.target)) return;
       event.preventDefault();
-      void jc.createSession().catch(() => undefined);
+      void createSession().catch(() => undefined);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [jc.createSession]);
+  }, [createSession]);
 
   return (
     <div className="chat-shell">
