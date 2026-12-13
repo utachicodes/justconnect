@@ -46,9 +46,13 @@ jobs:
           # Never restore a cache in the job that publishes: what ships is
           # built from a clean install.
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm -r --filter './packages/**' build
+      - name: Checks (lint + typecheck + build + test)
+        run: |
+          pnpm --filter @justconnect/web lint
+          pnpm lint:node
+          pnpm typecheck
+          pnpm -r --filter './packages/**' build
+          pnpm test
       - name: Verify tag matches bridge version
         if: github.event_name == 'push'
         run: |

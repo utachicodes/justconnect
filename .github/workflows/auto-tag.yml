@@ -1,0 +1,71 @@
+name: Auto tag release
+
+# When the bridge package version on main is not tagged yet, run full checks,
+# create the matching v* tag, and push it. The tag push triggers Release
+# (release.yml), which runs checks again and publishes to npm.
+#
+# This gives automatic git versioning/tag pushes without auto-bumping source.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-tag-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect version
+        id: version
+        run: |
+          version="$(node -p "require('./packages/bridge/package.json').version")"
+          tag="v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git rev-parse "$tag" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Tag $tag already exists; nothing to do."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Tag $tag is missing; will check and tag."
+          fi
+      - uses: pnpm/action-setup@v4
+        if: steps.version.outputs.exists == 'false'
+        with:
+          version: 12.6.0
+      - uses: actions/setup-node@v4
+        if: steps.version.outputs.exists == 'false'
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.version.outputs.exists == 'false'
+      - name: Checks (lint + typecheck + build + test)
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          pnpm --filter @justconnect/web lint
+          pnpm lint:node
+          pnpm typecheck
+          pnpm -r --filter './packages/**' build
+          pnpm test
+      - name: Create and push version tag
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ steps.version.outputs.tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "$tag"
+          git push origin "$tag"
+          echo "Pushed $tag"
