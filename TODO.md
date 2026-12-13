@@ -20,6 +20,7 @@ Text already travels as UTF-8 through the protocol, so the main gaps are the lan
 
 ### Voice input
 
+- [x] Device dictation mic (phase 1): Web Speech API in the composer — Siri-style tap-to-talk, live interim preview, language cycle (Device/EN/FR/AR/Wolof), graceful unsupported/error states. See `docs/voice.md`. This covers languages the *device* supports; server ASR below remains the path for Wolof/Bambara/Hausa quality.
 - [ ] Spike ASR options that actually support `wol`, `hau`, and `bam`. Browser Web Speech API does not cover Wolof or Bambara; Whisper does not either. Candidates: Meta MMS (`facebook/mms-1b-all`), a hosted African-language ASR provider, or a local sidecar.
 - [ ] Benchmark short utterances (greetings, coding requests, approvals) per language before choosing.
 - [ ] Add a mic button to the composer with idle, recording, transcribing, and error states, plus cancel and a recording time cap.

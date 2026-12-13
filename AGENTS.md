@@ -26,6 +26,9 @@
 - Command results are correlated by `id` and returned to the viewer that issued the command.
 - A reconnecting bridge sends a fresh snapshot; the relay forwards it to already-paired viewers.
 
+## Voice dictation
+- Pure segment/interim helpers + language resolution live in `packages/core/src/dictation.ts` (no browser APIs). The web hook `apps/web/src/useDictation.ts` owns the `SpeechRecognition` lifecycle (feature-detect `SpeechRecognition`/`webkitSpeechRecognition`; hide mic when unsupported). Composer commits finals via `appendFinal`, previews via `withInterim`. See `docs/voice.md`.
+
 ## Factory commands
 - `packages/core/src/factory.ts` holds pure prompt templates for the OPENSOURCE software factory (loop-day, triage, research-sweep, verify-all, swarm-issues, ship-check) with per-repo scopes. The web `FactoryBar` expands scope → prompt preview → confirm sheet → normal `message.send`. No protocol additions: templates are data, expansion is pure, the receiving session resolves the workspace files. See `docs/factory.md`.
 

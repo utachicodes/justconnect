@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 export type IconName =
   | "menu" | "plus" | "send" | "stop" | "paperclip" | "chevron" | "settings"
   | "terminal" | "refresh" | "check" | "x" | "search" | "star" | "bolt"
-  | "tool" | "info" | "copy" | "trash" | "brain" | "user" | "bot" | "link" | "log";
+  | "tool" | "info" | "copy" | "trash" | "brain" | "user" | "bot" | "link" | "log" | "mic";
 
 const paths: Record<IconName, ReactNode> = {
   menu: <><path d="M4 7h16M4 12h11M4 17h16" /></>,
@@ -29,6 +29,7 @@ const paths: Record<IconName, ReactNode> = {
   bot: <><rect x="4" y="7" width="16" height="13" rx="3" /><path d="M12 3v4M9 13h.01M15 13h.01M9 17h6" /></>,
   link: <><path d="M10 13a5 5 0 007 .3l2-2a5 5 0 00-7-7l-1 1M14 11a5 5 0 00-7-.3l-2 2a5 5 0 007 7l1-1" /></>,
   log: <><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" /></>,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0014 0M12 18v3" /></>,
 };
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
