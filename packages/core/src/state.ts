@@ -68,6 +68,21 @@ export const emptyClientState = (): ClientState => ({
   lastSeq: 0,
 });
 
+/** A session is archived exactly when it carries an `archivedAt` timestamp. */
+export function isArchivedSession(session: Session): boolean {
+  return typeof session.archivedAt === "number";
+}
+
+/** Split a session list into active and archived sessions, preserving order. */
+export function partitionSessions(sessions: Session[]): { active: Session[]; archived: Session[] } {
+  const active: Session[] = [];
+  const archived: Session[] = [];
+  for (const session of sessions) {
+    (isArchivedSession(session) ? archived : active).push(session);
+  }
+  return { active, archived };
+}
+
 export function stateForSession(state: ClientState, sessionID: string): SessionViewState {
   return state.sessionStates[sessionID] ?? emptySessionState();
 }

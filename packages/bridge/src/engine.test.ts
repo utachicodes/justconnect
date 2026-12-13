@@ -99,6 +99,7 @@ class FakeAdapter implements Adapter {
   readonly listMessagesCalls: string[] = [];
   readonly createCalls: Array<{ title?: string; directory?: string }> = [];
   readonly archiveCalls: string[] = [];
+  readonly restoreCalls: string[] = [];
   readonly sendCalls: SendInput[] = [];
   readonly abortCalls: string[] = [];
   readonly replyPermissionCalls: Array<{ request: PermissionRequest; reply: string }> = [];
@@ -108,6 +109,7 @@ class FakeAdapter implements Adapter {
   listSessionsError: unknown;
   createError: unknown;
   archiveError: unknown;
+  restoreError: unknown;
   sendError: unknown;
 
   private createdCount = 0;
@@ -176,7 +178,20 @@ class FakeAdapter implements Adapter {
   async archiveSession(sessionID: string): Promise<void> {
     this.archiveCalls.push(sessionID);
     if (this.archiveError !== undefined) throw this.archiveError;
-    this.sessions = this.sessions.filter((s) => s.id !== sessionID);
+    this.sessions = this.sessions.map((s) =>
+      s.id === sessionID ? { ...s, archivedAt: s.archivedAt ?? 9_000 } : s,
+    );
+  }
+
+  async restoreSession(sessionID: string): Promise<Session> {
+    this.restoreCalls.push(sessionID);
+    if (this.restoreError !== undefined) throw this.restoreError;
+    const found = this.sessions.find((s) => s.id === sessionID);
+    if (!found) throw new Error(`Session not found: ${sessionID}`);
+    const restored = { ...found };
+    delete restored.archivedAt;
+    this.sessions = this.sessions.map((s) => (s.id === sessionID ? restored : s));
+    return restored;
   }
 
   async listMessages(sessionID: string): Promise<Message[]> {
@@ -600,7 +615,7 @@ describe("session commands", () => {
     expect(harness.engine.snapshot.messages.s2?.map((m) => m.id)).toEqual(["hist-s2"]);
   });
 
-  it("session.archive removes a non-selected session and keeps the selection", async () => {
+  it("session.archive flags a non-selected session as archived and keeps the selection", async () => {
     const harness = await boot();
     const { adapter, engine, relay } = harness;
     expect(engine.snapshot.selectedSessionID).toBe("s1");
@@ -612,8 +627,12 @@ describe("session commands", () => {
     }), "cmd-archive-s2", { ok: true });
 
     expect(adapter.archiveCalls).toEqual(["s2"]);
-    expect(relay.eventsOfType("session.remove").map((e) => e.properties.sessionID)).toEqual(["s2"]);
-    expect(engine.snapshot.sessions.map((s) => s.id)).toEqual(["s1"]);
+    // Archived, not removed: the session stays listable so it can be restored.
+    expect(relay.eventsOfType("session.remove")).toEqual([]);
+    const upserts = relay.eventsOfType("session.upsert").filter((e) => e.properties.session.id === "s2");
+    expect(upserts.at(-1)?.properties.session.archivedAt).toEqual(expect.any(Number));
+    expect(engine.snapshot.sessions.map((s) => s.id).sort()).toEqual(["s1", "s2"]);
+    expect(engine.snapshot.sessions.find((s) => s.id === "s2")?.archivedAt).toEqual(expect.any(Number));
     expect(engine.snapshot.selectedSessionID).toBe("s1");
   });
 
@@ -629,12 +648,13 @@ describe("session commands", () => {
       properties: { sessionID: "s1" },
     }), "cmd-archive-selected", { ok: true });
 
-    expect(relay.eventsOfType("session.remove").map((e) => e.properties.sessionID)).toEqual(["s1"]);
-    expect(engine.snapshot.sessions.map((s) => s.id).sort()).toEqual(["s2", "s3"]);
+    expect(relay.eventsOfType("session.remove")).toEqual([]);
+    expect(engine.snapshot.sessions.map((s) => s.id).sort()).toEqual(["s1", "s2", "s3"]);
+    expect(engine.snapshot.sessions.find((s) => s.id === "s1")?.archivedAt).toEqual(expect.any(Number));
     expect(["s2", "s3"]).toContain(engine.snapshot.selectedSessionID);
   });
 
-  it("session.archive of the only session clears the selection", async () => {
+  it("session.archive of the only session keeps it archived and clears the selection", async () => {
     const harness = await boot({ adapter: new FakeAdapter({ sessions: [makeSession("s1")] }) });
 
     await runCommand(harness, {
@@ -643,7 +663,8 @@ describe("session commands", () => {
       properties: { sessionID: "s1" },
     });
 
-    expect(harness.engine.snapshot.sessions).toEqual([]);
+    expect(harness.engine.snapshot.sessions).toHaveLength(1);
+    expect(harness.engine.snapshot.sessions[0]?.archivedAt).toEqual(expect.any(Number));
     expect(harness.engine.snapshot.selectedSessionID).toBeUndefined();
   });
 
@@ -660,6 +681,69 @@ describe("session commands", () => {
     expect(result).toEqual({ id: "cmd-archive-fails", ok: false, error: "cannot archive" });
     expect(harness.relay.eventsOfType("session.remove")).toEqual([]);
     expect(harness.engine.snapshot.sessions.map((s) => s.id).sort()).toEqual(["s1", "s2"]);
+    expect(harness.engine.snapshot.sessions.every((s) => s.archivedAt === undefined)).toBe(true);
+    expect(harness.engine.snapshot.selectedSessionID).toBe("s1");
+  });
+
+  it("session.restore unarchives a session, emits an upsert, and returns it", async () => {
+    const adapter = new FakeAdapter({
+      sessions: [makeSession("s1"), makeSession("s2", { archivedAt: 123 })],
+    });
+    const harness = await boot({ adapter });
+    const { engine, relay } = harness;
+    expect(engine.snapshot.selectedSessionID).toBe("s1");
+
+    okResult(await runCommand(harness, {
+      id: "cmd-restore-s2",
+      type: "session.restore",
+      properties: { sessionID: "s2" },
+    }), "cmd-restore-s2", makeSession("s2"));
+
+    expect(adapter.restoreCalls).toEqual(["s2"]);
+    const upserts = relay.eventsOfType("session.upsert").filter((e) => e.properties.session.id === "s2");
+    expect(upserts.at(-1)?.properties.session.archivedAt).toBeUndefined();
+    expect(engine.snapshot.sessions.find((s) => s.id === "s2")?.archivedAt).toBeUndefined();
+    expect(engine.snapshot.selectedSessionID).toBe("s1");
+    // Restoring loads history once, like selecting the session would.
+    expect(engine.snapshot.messages.s2?.map((m) => m.id)).toEqual(["hist-s2"]);
+  });
+
+  it("session.restore after session.archive round-trips a session back to active", async () => {
+    const harness = await boot();
+    const { engine } = harness;
+
+    await runCommand(harness, {
+      id: "cmd-archive-then-restore",
+      type: "session.archive",
+      properties: { sessionID: "s2" },
+    });
+    expect(engine.snapshot.sessions.find((s) => s.id === "s2")?.archivedAt).toEqual(expect.any(Number));
+
+    const result = await runCommand(harness, {
+      id: "cmd-restore-roundtrip",
+      type: "session.restore",
+      properties: { sessionID: "s2" },
+    });
+    expect(result.ok).toBe(true);
+    expect((result.result as Session).archivedAt).toBeUndefined();
+    expect(engine.snapshot.sessions.find((s) => s.id === "s2")?.archivedAt).toBeUndefined();
+  });
+
+  it("session.restore propagates adapter errors and leaves state untouched", async () => {
+    const adapter = new FakeAdapter({
+      sessions: [makeSession("s1"), makeSession("s2", { archivedAt: 123 })],
+    });
+    const harness = await boot({ adapter });
+    adapter.restoreError = new Error("cannot restore");
+
+    const result = await runCommand(harness, {
+      id: "cmd-restore-fails",
+      type: "session.restore",
+      properties: { sessionID: "s2" },
+    });
+
+    expect(result).toEqual({ id: "cmd-restore-fails", ok: false, error: "cannot restore" });
+    expect(harness.engine.snapshot.sessions.find((s) => s.id === "s2")?.archivedAt).toBe(123);
     expect(harness.engine.snapshot.selectedSessionID).toBe("s1");
   });
 });

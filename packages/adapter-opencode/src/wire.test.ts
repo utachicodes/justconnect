@@ -21,6 +21,15 @@ describe("OpenCode wire mapping", () => {
     });
   });
 
+  it("maps time.archived to archivedAt and leaves active sessions unflagged", () => {
+    const archived = toSession({
+      id: "s9", title: "Old", time: { created: 100, updated: 200, archived: 555 },
+    });
+    expect(archived.archivedAt).toBe(555);
+    const active = toSession({ id: "s10", time: { created: 100, updated: 200 } });
+    expect(active.archivedAt).toBeUndefined();
+  });
+
   it("maps messages and tool parts including state.input", () => {
     const message = toMessage({
       info: {

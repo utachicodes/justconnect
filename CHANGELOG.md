@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Restore archived sessions from the web sidebar: new `session.restore`
+  protocol command and `Session.archivedAt` flag. Archiving now keeps the
+  session in the list (flagged) instead of removing it, and the sidebar
+  shows a collapsible Archived group with a Restore button per session.
+  The CLI adapter restores its in-memory sessions; the OpenCode adapter
+  unarchives via `PATCH {archived: false}` (v2) or `{time: {archived: null}}`
+  (v1) and verifies the server actually cleared the timestamp — servers
+  without archive support surface a clear error instead of a silent no-op.
+
 - Factory command chips in the web composer (PR #1): a chip row for the
   OPENSOURCE factory loop (Loop day, Triage, Research sweep, Verify all,
   Create issues, Ship check). Tapping a chip opens a confirmation sheet to

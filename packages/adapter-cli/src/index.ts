@@ -91,8 +91,28 @@ export class CliAdapter implements Adapter {
   }
 
   async archiveSession(sessionID: string): Promise<void> {
-    this.sessions.delete(sessionID);
-    this.ctx?.emit("session.remove", { sessionID });
+    // Keep the session (flagged) instead of deleting it, so it can be
+    // listed under Archived and restored. In-memory only, like the rest
+    // of this adapter's session state.
+    const existing = this.sessions.get(sessionID);
+    if (!existing) return;
+    const session = { ...existing, archivedAt: existing.archivedAt ?? Date.now() };
+    this.sessions.set(sessionID, session);
+    this.ctx?.emit("session.upsert", { session });
+  }
+
+  async restoreSession(sessionID: string): Promise<Session> {
+    const existing = this.sessions.get(sessionID);
+    if (!existing) {
+      throw new Error(
+        "This CLI adapter keeps sessions in memory only, and this session is no longer available to restore.",
+      );
+    }
+    const session = { ...existing };
+    delete session.archivedAt;
+    this.sessions.set(sessionID, session);
+    this.ctx?.emit("session.upsert", { session });
+    return session;
   }
 
   async listMessages(): Promise<Message[]> {

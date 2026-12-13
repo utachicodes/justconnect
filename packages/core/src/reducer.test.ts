@@ -5,6 +5,9 @@ import {
   applyEvent,
   applySnapshot,
   emptyClientState,
+  emptySnapshot,
+  isArchivedSession,
+  partitionSessions,
   stateForSession,
   toSnapshot,
   type Event,
@@ -143,6 +146,57 @@ describe("optimistic sends", () => {
       createdAt: 2,
     });
     expect(stateForSession(final, "s1").messages.map((m) => m.id)).toEqual(["server-2"]);
+  });
+});
+
+describe("archived sessions", () => {
+  const archivedSession = { ...baseSession, archivedAt: 42 };
+
+  it("flags archived sessions and partitions active from archived", () => {
+    let state = applyEvent(emptyClientState(), event(1, "session.upsert", { session: baseSession }));
+    state = applyEvent(state, event(2, "session.upsert", {
+      session: { ...baseSession, id: "s2", archivedAt: 42 },
+    }));
+    expect(state.sessions.map(isArchivedSession)).toEqual([true, false]);
+    const { active, archived } = partitionSessions(state.sessions);
+    expect(active.map((s) => s.id)).toEqual(["s1"]);
+    expect(archived.map((s) => s.id)).toEqual(["s2"]);
+    expect(isArchivedSession(baseSession)).toBe(false);
+  });
+
+  it("clears the archived flag when a restored session is upserted", () => {
+    let state = applyEvent(emptyClientState(), event(1, "session.upsert", { session: archivedSession }));
+    expect(isArchivedSession(state.sessions[0]!)).toBe(true);
+    state = applyEvent(state, event(2, "session.upsert", { session: baseSession }));
+    expect(state.sessions[0]?.archivedAt).toBeUndefined();
+    expect(partitionSessions(state.sessions).active.map((s) => s.id)).toEqual(["s1"]);
+  });
+
+  it("preserves archivedAt through a snapshot round-trip", () => {
+    const bridge = applyEvent(emptyClientState(), event(1, "session.upsert", { session: archivedSession }));
+    const viewer = applySnapshot(emptyClientState(), toSnapshot(bridge));
+    expect(viewer.sessions[0]?.archivedAt).toBe(42);
+    expect(partitionSessions(viewer.sessions).archived.map((s) => s.id)).toEqual(["s1"]);
+  });
+
+  it("does not default-select an archived session when an active one exists", () => {
+    const snapshot = {
+      ...emptySnapshot(),
+      seq: 7,
+      sessions: [archivedSession, { ...baseSession, id: "s2" }],
+    };
+    const state = applySnapshot(emptyClientState(), snapshot);
+    expect(state.selectedSessionID).toBe("s2");
+  });
+
+  it("falls back to an archived session only when every session is archived", () => {
+    const snapshot = {
+      ...emptySnapshot(),
+      seq: 7,
+      sessions: [archivedSession],
+    };
+    const state = applySnapshot(emptyClientState(), snapshot);
+    expect(state.selectedSessionID).toBe("s1");
   });
 });
 

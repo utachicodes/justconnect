@@ -80,6 +80,8 @@ export interface Session {
   parentID?: string;
   model?: string;
   provider?: string;
+  /** Epoch ms when the session was archived; absent means the session is active. */
+  archivedAt?: number;
 }
 
 export interface PermissionRequest {

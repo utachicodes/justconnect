@@ -399,6 +399,11 @@ export class OpenCodeAdapter implements Adapter {
         void this.refreshSession(ctx, text(d.sessionID));
         break;
       case "session.archived":
+      case "session.unarchived":
+        // Re-fetch so the upsert carries the server's archivedAt (or its
+        // absence after an unarchive) instead of a locally guessed flag.
+        void this.refreshSession(ctx, sessionID);
+        break;
       case "session.deleted":
         ctx.emit("session.remove", { sessionID });
         break;
@@ -668,6 +673,37 @@ export class OpenCodeAdapter implements Adapter {
       method: "PATCH",
       body: { time: { archived: Date.now() } },
     });
+  }
+
+  private async getSession(sessionID: string): Promise<Session> {
+    const response = await this.request<Wire>(`/session/${encodeURIComponent(sessionID)}`);
+    return this.api === "v2" ? toSessionV2(obj(response.data)) : toSession(response);
+  }
+
+  async restoreSession(sessionID: string): Promise<Session> {
+    if (this.api === "v2") {
+      // Servers with session-archive support accept { archived: false }.
+      // Older v2 builds strip unknown PATCH fields and answer 204 without
+      // changing anything, so verify the result instead of claiming success.
+      await this.request(`/session/${encodeURIComponent(sessionID)}`, {
+        method: "PATCH",
+        body: { archived: false },
+      });
+    } else {
+      // v1 stores the archive timestamp at time.archived; null clears it.
+      await this.request(`/session/${encodeURIComponent(sessionID)}`, {
+        method: "PATCH",
+        body: { time: { archived: null } },
+      });
+    }
+    const session = await this.getSession(sessionID);
+    if (session.archivedAt !== undefined) {
+      throw new Error(
+        "This OpenCode server version does not support unarchiving sessions. " +
+          "Update OpenCode to a build with session archive support, then try again.",
+      );
+    }
+    return session;
   }
 
   async listMessages(sessionID: string): Promise<Message[]> {

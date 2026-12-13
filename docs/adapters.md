@@ -29,6 +29,7 @@ export class MyAdapter implements Adapter {
   async listSessions() { return []; }
   async createSession({ title, directory }) { /* ... */ }
   async archiveSession(id) { /* ... */ }
+  async restoreSession(id) { /* unarchive; return the session with archivedAt cleared */ }
   async listMessages(sessionID) { return []; }
   async listModels() { return []; }
   async sendMessage({ sessionID, text, attachments, model, provider, directory }) { /* ... */ }
@@ -58,7 +59,8 @@ The module's **default export** must be a class whose constructor receives the b
 4. **Report status.** Emit `status.change` with `busy` when a turn starts and `idle` when it ends. `retry` may carry `message`, `attempt`, and `next`.
 5. **Permissions and questions are requests, not inline text.** Emit `permission.ask` / `question.ask` and clear them with the matching `reply`/`reject` event. If your CLI cannot support them, set the capability to `false`.
 6. **Never throw on unknown vendor events.** Log them at `debug` and keep the stream alive - that is how the OpenCode adapter survives server upgrades.
-7. **Do not talk to the relay or clients.** The bridge owns the connection; adapters only own the local agent.
+7. **Archived sessions stay listed.** `archiveSession` flags the session (`archivedAt`); it does not delete it. `restoreSession` clears the flag and returns the restored session. If the platform cannot unarchive, throw a clear error — the bridge surfaces it to the client as the command failure instead of pretending success. (The OpenCode adapter verifies the server actually cleared the archive timestamp, because older v2 servers silently ignore the patch.)
+8. **Do not talk to the relay or clients.** The bridge owns the connection; adapters only own the local agent.
 
 ## Built-in examples
 

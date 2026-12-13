@@ -29,6 +29,7 @@ export function toSession(info: Wire): Session {
     createdAt: num(time.created, Date.now()),
     updatedAt: num(time.updated, num(time.created, Date.now())),
     ...(text(info.parentID) ? { parentID: text(info.parentID) } : {}),
+    ...(typeof time.archived === "number" ? { archivedAt: time.archived } : {}),
   };
 }
 

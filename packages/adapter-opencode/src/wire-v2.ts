@@ -35,6 +35,7 @@ export function toSession(info: Wire): Session {
     ...(text(info.parentID) ? { parentID: text(info.parentID) } : {}),
     ...(text(obj(info.model).id) ? { model: text(obj(info.model).id) } : {}),
     ...(text(obj(info.model).providerID) ? { provider: text(obj(info.model).providerID) } : {}),
+    ...(typeof time.archived === "number" ? { archivedAt: time.archived } : {}),
   };
 }
 
