@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@justconnect/core";
 import { Composer } from "./Composer.js";
 import { Icon } from "./icons.js";
@@ -6,6 +6,13 @@ import { MessageList } from "./MessageList.js";
 import type { JustConnect } from "./useJustConnect.js";
 
 type Sheet = "model" | "settings" | "debug" | null;
+
+const isTypingTarget = (target: EventTarget | null): boolean => {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+};
 
 const statusLabel = (jc: JustConnect): string => {
   if (jc.bridgeOffline) return "Agent offline";
@@ -38,6 +45,23 @@ export function Chat({ jc }: { jc: JustConnect }) {
     setSidebarOpen(false);
     jc.selectSession(session.id);
   };
+
+  const createNewSession = () => {
+    void jc.createSession().catch(() => undefined);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "n") return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.repeat || event.defaultPrevented) return;
+      if (isTypingTarget(event.target)) return;
+      event.preventDefault();
+      void jc.createSession().catch(() => undefined);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [jc.createSession]);
 
   return (
     <div className="chat-shell">
@@ -117,7 +141,9 @@ export function Chat({ jc }: { jc: JustConnect }) {
           </button>
           <button
             className="small-button"
-            onClick={() => void jc.createSession().catch(() => undefined)}
+            title="New session (press n)"
+            aria-keyshortcuts="n"
+            onClick={createNewSession}
           >
             <Icon name="plus" size={14} /> New
           </button>
