@@ -58,7 +58,6 @@ export function useJustConnect() {
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const manualClose = useRef(false);
   const flushing = useRef(false);
-  const connectRef = useRef<(initial?: ViewerToRelay) => void>(() => undefined);
 
   const apply = useCallback((next: ClientState) => {
     stateRef.current = next;
@@ -72,9 +71,14 @@ export function useJustConnect() {
     ]);
   }, []);
 
-  const initialize = useCallback((initial?: ViewerToRelay) => connectRef.current(initial), []);
-
-  const connect = (initial?: ViewerToRelay) => {
+  // Stable callback: every captured value is a ref, a state setter, or a
+  // stable useCallback (apply/log; relayURL never changes after mount), so
+  // callers can invoke connect directly at any time — including child mount
+  // effects, which run before this hook's own effects — with no post-commit
+  // publication window. Named function expression so the reconnect timer in
+  // onclose can recurse via its own name (an arrow self-reference would be
+  // a TDZ access and fails react-hooks/immutability).
+  const connect = useCallback(function connect(initial?: ViewerToRelay) {
     if (manualClose.current) return;
     if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
     const ws = new WebSocket(relayURL);
@@ -156,28 +160,22 @@ export function useJustConnect() {
       pendingRef.current.clear();
       if (!manualClose.current && tokenRef.current) {
         setStatus("reconnecting");
-        reconnectTimer.current = setTimeout(() => initialize(), backoffRef.current.next());
+        reconnectTimer.current = setTimeout(() => connect(), backoffRef.current.next());
       } else {
         setStatus("idle");
       }
     };
-  };
-
-  // Publish the latest connect closure post-commit (declared before the
-  // mount effect below, so initialize() always sees the real function).
-  useEffect(() => {
-    connectRef.current = connect;
-  });
+  }, [apply, log, relayURL]);
 
   useEffect(() => {
     manualClose.current = false;
-    initialize();
+    connect();
     return () => {
       manualClose.current = true;
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       wsRef.current?.close();
     };
-  }, [initialize]);
+  }, [connect]);
 
   const sendCommand = useCallback(<T = unknown>(type: CommandType, properties: unknown): Promise<T> => {
     const ws = wsRef.current;
@@ -203,9 +201,9 @@ export function useJustConnect() {
       setError(null);
       setPaired(false);
       wsRef.current?.close();
-      initialize({ t: "pair", code: normalizePairingCode(code) });
+      connect({ t: "pair", code: normalizePairingCode(code) });
     },
-    [initialize],
+    [connect],
   );
 
   const disconnect = useCallback(() => {
