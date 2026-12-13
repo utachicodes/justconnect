@@ -246,9 +246,12 @@ export class BridgeEngine {
       }
       case "session.archive": {
         const p = command.properties;
+        // Capture before emitting: session.remove already clears a selection
+        // pointing at the archived session, so checking afterwards never fires.
+        const wasSelected = this.state.selectedSessionID === p.sessionID;
         await adapter.archiveSession(p.sessionID);
         this.emit("session.remove", { sessionID: p.sessionID });
-        if (this.state.selectedSessionID === p.sessionID) {
+        if (wasSelected) {
           const next = this.state.sessions.find((s) => s.id !== p.sessionID);
           this.state = selectSession(this.state, next?.id ?? null);
         }
@@ -324,6 +327,12 @@ export class BridgeEngine {
         return this.state.models;
       case "ping":
         return { pong: true };
+      default: {
+        // Exhaustive over the Command union; frames arrive as unvalidated
+        // JSON, so an unknown type must fail loudly instead of reporting ok.
+        const type = (command as unknown as { type: string }).type;
+        throw new Error(`Unknown command type: ${type}.`);
+      }
     }
   }
 }
