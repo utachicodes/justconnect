@@ -89,9 +89,15 @@ export function useDictation(onFinal: (text: string) => void, languageId: string
 
   const recognitionRef = useRef<RecognitionLike | null>(null);
   const onFinalRef = useRef(onFinal);
-  onFinalRef.current = onFinal;
   const languageRef = useRef(languageId);
-  languageRef.current = languageId;
+  // Latest-value refs: updated post-commit; reads only happen in
+  // recognition callbacks / start(), never during render.
+  useEffect(() => {
+    onFinalRef.current = onFinal;
+  }, [onFinal]);
+  useEffect(() => {
+    languageRef.current = languageId;
+  }, [languageId]);
 
   const stop = useCallback(() => {
     recognitionRef.current?.stop();
