@@ -81,6 +81,19 @@ Environment equivalents: `JUSTCONNECT_RELAY`, `JUSTCONNECT_WEB`, `JUSTCONNECT_CO
 
 OpenCode v1 servers are detected too. OpenCode v2 replaced questions with forms, which the adapter does not map yet; permissions are supported.
 
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `/` | Focus the composer |
+| `n` | New session |
+| `Enter` | Send the message in the composer |
+| `Shift+Enter` | New line in the composer |
+
+`/` and `n` only fire when focus is outside a text field, input, or select, and without Ctrl, Alt, or Cmd (`n` also requires no Shift). While the agent is busy, the send button becomes a stop button; click it to stop the current turn. There is no `Esc` shortcut for stopping.
+
+The composer also has a mic button for voice dictation (shown only where the browser supports speech recognition; see [`docs/voice.md`](docs/voice.md)) and a Factory chip row for one-tap factory commands, which open a confirmation sheet before anything is sent (see [`docs/factory.md`](docs/factory.md)).
+
 ## Packages
 
 Only `justconnect` is published to npm. The `@justconnect/*` packages are internal workspace packages used to build it.
