@@ -40,6 +40,16 @@ describe("factory commands", () => {
     expect(prompt).not.toContain("{{scope}}");
   });
 
+  it("loop-day is the FACTORY DAY definition, not a smaller pass", () => {
+    const prompt = buildFactoryPrompt("loop-day", "all");
+    expect(prompt).toContain("FACTORY DAY");
+    expect(prompt).toContain("filler PRs are forbidden");
+    // Repo-policy exceptions carried into the phone template.
+    expect(prompt).toContain("kalangu");
+    expect(prompt).toContain("T3MP3ST");
+    expect(prompt).not.toContain("{{scope}}");
+  });
+
   it("falls back to all repos for an unknown scope", () => {
     const prompt = buildFactoryPrompt("triage", "does-not-exist");
     expect(prompt).toContain("all 11 repos");
