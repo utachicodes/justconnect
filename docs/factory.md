@@ -20,7 +20,7 @@ prompt, then **Send to agent**. Nothing fires on the tap alone.
 
 | Chip | What the agent does |
 |---|---|
-| Loop day | Full pass: triage → research → build top queue → adversarial test → ship PRs → daily report |
+| Loop day | FACTORY DAY: rounds touching every repo — parallel research → define spec per repo → parallel builders (one beneficial documented PR per repo per round) → independent adversarial testers → merge on green CI → report; repeat until a full round finds nothing beneficial (filler PRs forbidden; `kalangu` merge-commits, `T3MP3ST` fork-only) |
 | Triage | Read-only status + ranked queue |
 | Research sweep | AI products/X trends, cybersecurity news, competitors — dated + sourced in `research/` |
 | Verify all | `scripts/verify.py` gates per repo |
@@ -30,3 +30,10 @@ prompt, then **Send to agent**. Nothing fires on the tap alone.
 GitHub push/merge/issue creation is pre-approved in the workspace config;
 every ship still requires green CI and a tester pass. Force-push and
 `--no-verify` stay blocked.
+
+These templates mirror the single source in
+`OPENSOURCE/.opencode/commands/` (e.g. `loop-day.md` for the FACTORY DAY
+definition above); the core templates are the phone-expanded copy. Keep
+them in sync manually when a workspace command changes — core tests guard
+the shape (command ids, `{{scope}}` substitution, no leftover
+placeholder), not the exact wording.

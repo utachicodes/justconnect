@@ -9,6 +9,12 @@
  * the other end is expected to run inside the OPENSOURCE workspace, whose
  * AGENTS.md / FACTORY.md / loops/LOOP.md define the full protocol; these
  * prompts are the deterministic entry points into it.
+ *
+ * Templates mirror the workspace command files in
+ * OPENSOURCE/.opencode/commands/ (the single source). These core templates
+ * are the phone-expanded copy — keep them in sync manually when a workspace
+ * command changes; tests guard the shape (ids, placeholders, expansion),
+ * not the exact wording.
  */
 
 export interface FactoryScope {
@@ -59,15 +65,17 @@ export const FACTORY_COMMANDS: readonly FactoryCommand[] = [
     id: "loop-day",
     label: "Loop day",
     description:
-      "Full factory pass: triage, research sweep, build the top queue items, adversarial test, ship, report.",
+      "FACTORY DAY: rounds across every repo — parallel research → define spec → parallel builders (one beneficial PR per repo per round) → adversarial testers → merge on green CI → report, until a full round finds nothing beneficial.",
     template:
-      "Run a full loop-day for {{scope}} per loops/LOOP.md and FACTORY.md in this workspace.\n\n" +
-      "1. Triage: python3 scripts/status.py --gh; note dirty trees and red CI.\n" +
-      "2. Research: launch researcher, market-analyst, and security-auditor sweeps in parallel; file dated, sourced entries in research/.\n" +
-      "3. Build: take the top-ranked queue items on scoped branches (repo policy in WORKSPACE.md; GitHub push/merge is pre-approved, green CI + tester pass required).\n" +
-      "4. Test adversarially: green tests are the floor, not the goal — try to break each change.\n" +
-      "5. Ship PRs, watch CI to green, merge. 6. Write reports/<today>.md with throughput numbers and the next queue.\n\n" +
-      "Keep going until the queue is exhausted, then run discovery (audits + research) and file new issues. Do not stop at a summary.",
+      "Run a FACTORY DAY (loop-day) for {{scope}} per .opencode/commands/loop-day.md, loops/LOOP.md, and FACTORY.md in this workspace. This replaces any smaller definition of loop-day.\n\n" +
+      "A factory day is ROUNDS. Each round touches every in-scope repo, and rounds repeat until a full round produces zero beneficial changes in every repo — then stop and prove it with that round's evidence.\n\n" +
+      "1. RESEARCH (parallel researcher + market-analyst + security-auditor): fresh web sweep per repo's stack/category — AI products, X/builder trends, CVEs/advisories, competitor releases, standards, user pain. Dated + sourced entries in research/; convert to scored ideas/issues.\n" +
+      "2. DEFINE (orchestrator): per repo, pick the most beneficial concrete change (bug/security > failing gate > missing test/docs drift > research-derived feature > perf/scale) and write the spec from prompts/FACTORY-PROMPTS.md. No spec, no build — vague ideas become issues, not PRs.\n" +
+      "3. BUILD (parallel builder agents, one repo and one branch each): at most one genuinely beneficial, documented PR per repo per round — change + tests + docs/changelog in the same PR. Push, open PR; builders run concurrently, never serially when repos are independent.\n" +
+      "4. TEST (independent tester agents): adversarial pass on every PR — edge cases, failure modes, repro of the original issue, docs-vs-code. Green tests are the floor, not the goal.\n" +
+      "5. MERGE (shipper): CI green on the exact head + tester pass → merge (push/merge pre-approved; repo policy wins: kalangu merge-commits + CHANGELOG, SenWii per its AGENTS.md, T3MP3ST fork-only/third-party — research + audit only, no code PRs; kakuzu never while another terminal has it dirty).\n" +
+      "6. REPORT: update reports/<today>.md per round — PRs opened/merged per repo, tester catches, research→action conversions, remaining queue.\n\n" +
+      "Rules: filler PRs are forbidden — docs-only PRs count only when they fix real drift; a repo with an empty queue gets discovery (tester/security/market audits) that files issues, then builds the top one the same round; never force-push, never --no-verify, never merge red CI, never fake numbers or verification (name unrelated infra failures in the report). The day ends only when a full round across all repos finds nothing beneficial left to define.",
   },
   {
     id: "triage",
