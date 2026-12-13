@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { FilePart } from "@justconnect/core";
+import { FactoryBar } from "./FactoryBar.js";
 import { Icon } from "./icons.js";
 import type { JustConnect } from "./useJustConnect.js";
 
@@ -57,6 +58,7 @@ export function Composer({
 
   return (
     <div className="composer-wrap">
+      <FactoryBar jc={jc} model={model} provider={provider} />
       {attachments.length > 0 && (
         <div className="attachment-row">
           {attachments.map((attachment) => (

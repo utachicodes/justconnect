@@ -521,6 +521,32 @@ code, pre { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
 .option-button small { color: var(--faint); font-size: 11px; }
 .custom-input { width: 100%; margin-top: 8px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; background: transparent; outline: none; font-size: 13px; }
 
+/* Factory commands (phone-first: 44px targets, horizontal chip row) */
+.factory-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.factory-label { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 12px; font-weight: 600; color: var(--faint); }
+.factory-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.factory-chips::-webkit-scrollbar { display: none; }
+.factory-chip {
+  flex: none; min-height: 44px; padding: 0 16px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: inherit;
+  font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.factory-chip:hover { background: var(--surface-2); }
+.factory-chip:focus-visible, .factory-send:focus-visible, .factory-scope:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.factory-busy { flex: none; font-size: 11px; color: var(--faint); }
+.factory-sheet { display: flex; flex-direction: column; gap: 10px; }
+.factory-scope-label { font-size: 12px; font-weight: 600; color: var(--faint); margin: 4px 0 0; }
+.factory-scope { min-height: 44px; width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font-size: 14px; }
+.factory-preview {
+  max-height: 38vh; overflow-y: auto; margin: 0; padding: 12px;
+  border: 1px solid var(--line-soft); border-radius: 8px;
+  font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+}
+.factory-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.factory-send { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px; }
+.factory-actions .small-button { min-height: 44px; padding: 0 16px; }
+
 /* Composer */
 .composer-wrap { width: 100%; max-width: 720px; margin: 0 auto; padding: 8px 24px 24px; }
 .attachment-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }

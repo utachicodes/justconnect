@@ -26,6 +26,9 @@
 - Command results are correlated by `id` and returned to the viewer that issued the command.
 - A reconnecting bridge sends a fresh snapshot; the relay forwards it to already-paired viewers.
 
+## Factory commands
+- `packages/core/src/factory.ts` holds pure prompt templates for the OPENSOURCE software factory (loop-day, triage, research-sweep, verify-all, swarm-issues, ship-check) with per-repo scopes. The web `FactoryBar` expands scope → prompt preview → confirm sheet → normal `message.send`. No protocol additions: templates are data, expansion is pure, the receiving session resolves the workspace files. See `docs/factory.md`.
+
 ## Testing
 - Reducer tests live beside `packages/core/src/reducer.ts`.
 - Room lifecycle tests live beside `services/relay/src/room.ts`.
