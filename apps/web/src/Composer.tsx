@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DICTATION_LANGUAGES,
   appendFinal,
@@ -40,6 +40,32 @@ export function Composer({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const sessionID = jc.state.selectedSessionID;
   const busy = jc.state.sessionStates[sessionID ?? ""]?.status === "busy";
+
+  // Pressing "/" anywhere outside a text field focuses the composer.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key !== "/" ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.defaultPrevented
+      ) {
+        return;
+      }
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable) {
+          return;
+        }
+      }
+      event.preventDefault();
+      inputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const [dictationLang, setDictationLang] = useState<string>(
     () => localStorage.getItem(DICTATION_LANG_KEY) ?? DICTATION_LANGUAGES[0]!.id,
