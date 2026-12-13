@@ -11,7 +11,6 @@ import {
   type ViewerToRelay,
 } from "@justconnect/protocol";
 import {
-  defaultRoomOptions,
   RoomRegistry,
   type Room,
   type RoomOptions,

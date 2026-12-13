@@ -10,7 +10,7 @@ import type {
 } from "@justconnect/core";
 
 /** OpenCode wire shapes are vendor-owned; keep this boundary intentionally loose. */
-type Wire = Record<string, any>;
+type Wire = Record<string, unknown>;
 
 const text = (value: unknown, fallback = ""): string =>
   typeof value === "string" ? value : fallback;
@@ -81,7 +81,7 @@ export function toPart(part: Wire): Part {
     case "reasoning":
       return { id, type: "reasoning", text: text(part.text) };
     case "error":
-      return { id, type: "error", message: text(part.state?.error ?? part.error, "Unknown error") };
+      return { id, type: "error", message: text(obj(part.state).error ?? part.error, "Unknown error") };
     default:
       return { id, type: "text", text: text(part.text) };
   }

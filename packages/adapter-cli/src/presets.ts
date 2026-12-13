@@ -21,16 +21,16 @@ export interface CliPreset {
   parseMode: ParseMode;
   /** Some CLIs read the prompt from stdin instead of argv. */
   inputMode: "arg" | "stdin";
-  mapJson?: (value: Record<string, any>) => CliDelta[];
+  mapJson?: (value: Record<string, unknown>) => CliDelta[];
   extraArgs?: string[];
 }
 
 const str = (value: unknown, fallback = ""): string =>
   typeof value === "string" ? value : fallback;
-const obj = (value: unknown): Record<string, any> =>
-  typeof value === "object" && value !== null ? (value as Record<string, any>) : {};
+const obj = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 
-function toolDelta(item: Record<string, any>): CliToolDelta[] {
+function toolDelta(item: Record<string, unknown>): CliToolDelta[] {
   const id = str(item.id ?? item.callID ?? item.tool_call_id);
   if (!id) return [];
   const rawStatus = str(item.status, "in_progress");

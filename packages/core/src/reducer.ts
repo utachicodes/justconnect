@@ -40,6 +40,13 @@ function upsertSessionList(sessions: Session[], session: Session): Session[] {
   return [session, ...rest];
 }
 
+/** Copy of `record` without `key` (drops a local-send tracking entry). */
+function withoutKey<T>(record: Record<string, T>, key: string): Record<string, T> {
+  const copy = { ...record };
+  delete copy[key];
+  return copy;
+}
+
 /** Deduplicate by id. On collision the incoming (server) row wins. */
 export function mergeMessages(
   existing: Message[],
@@ -82,8 +89,8 @@ function upsertMessageInto(view: SessionViewState, message: Message): SessionVie
   if (target >= 0) {
     const old = messages[target]!;
     messages[target] = { ...message, parts };
-    const { [old.id]: _dropStatus, ...localSendStatus } = view.localSendStatus;
-    const { [old.id]: _dropPending, ...pendingSends } = view.pendingSends;
+    const localSendStatus = withoutKey(view.localSendStatus, old.id);
+    const pendingSends = withoutKey(view.pendingSends, old.id);
     return { ...view, messages, localSendStatus, pendingSends };
   }
   messages.push({ ...message, parts });
@@ -209,9 +216,9 @@ export function applyEvent(state: ClientState, event: Event): ClientState {
 
     case "message.remove":
       return updateSession(next, event.properties.sessionID, (view) => {
-        const { sessionID: _sid, messageID } = event.properties;
-        const { [messageID]: _s, ...localSendStatus } = view.localSendStatus;
-        const { [messageID]: _p, ...pendingSends } = view.pendingSends;
+        const { messageID } = event.properties;
+        const localSendStatus = withoutKey(view.localSendStatus, messageID);
+        const pendingSends = withoutKey(view.pendingSends, messageID);
         return {
           ...view,
           messages: view.messages.filter((m) => m.id !== messageID),
@@ -379,16 +386,16 @@ export function acceptSend(
     } else {
       messages.push(message);
     }
-    const { [localID]: _s, ...localSendStatus } = view.localSendStatus;
-    const { [localID]: _p, ...pendingSends } = view.pendingSends;
+    const localSendStatus = withoutKey(view.localSendStatus, localID);
+    const pendingSends = withoutKey(view.pendingSends, localID);
     return { ...view, messages, localSendStatus, pendingSends };
   });
 }
 
 export function discardLocalMessage(state: ClientState, sessionID: string, messageID: string): ClientState {
   return updateSession(state, sessionID, (view) => {
-    const { [messageID]: _s, ...localSendStatus } = view.localSendStatus;
-    const { [messageID]: _p, ...pendingSends } = view.pendingSends;
+    const localSendStatus = withoutKey(view.localSendStatus, messageID);
+    const pendingSends = withoutKey(view.pendingSends, messageID);
     return {
       ...view,
       messages: view.messages.filter((m) => m.id !== messageID),
