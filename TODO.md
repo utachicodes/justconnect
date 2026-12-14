@@ -12,7 +12,7 @@ Text already travels as UTF-8 through the protocol, so the main gaps are the lan
 
 - [ ] Add a language picker in the composer or settings: Auto, English, French, Wolof, Hausa, Bambara, plus an "other" field.
 - [ ] Persist the choice per device and show it in the composer.
-- [ ] Add an optional `language` field to `message.send` in `@justconnect/protocol`; adapters forward it to the agent.
+- [x] Add an optional `language` field to `message.send` in `@justconnect/protocol`; the web client sends the composer's selected language tag and the bridge forwards it to adapters. Adapters without an instruction channel log and ignore it for now (see next item).
 - [ ] Make the agent reply in that language: pass a language instruction to OpenCode when the adapter/model supports it, instead of editing the user's text.
 - [ ] Verify rendering for accented Wolof/Bambara characters, Hausa hooked letters (ɓ, ɗ, ƙ), and RTL Ajami.
 - [ ] Keep the composer free-form so users can still paste any language or mix languages.

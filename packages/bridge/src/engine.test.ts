@@ -749,7 +749,7 @@ describe("session commands", () => {
 });
 
 describe("message commands", () => {
-  it("message.send forwards sessionID/text/attachments/model/provider/directory exactly and returns the message", async () => {
+  it("message.send forwards sessionID/text/attachments/model/provider/directory/language exactly and returns the message", async () => {
     const harness = await boot();
     const { adapter, engine, relay } = harness;
     const attachments: FilePart[] = [
@@ -766,6 +766,7 @@ describe("message commands", () => {
         model: "model-x",
         provider: "provider-y",
         directory: "/somewhere",
+        language: "wo-SN",
       },
     });
 
@@ -776,6 +777,7 @@ describe("message commands", () => {
       model: "model-x",
       provider: "provider-y",
       directory: "/somewhere",
+      language: "wo-SN",
     }]);
     expect(result.ok).toBe(true);
     const message = result.result as Message;
@@ -785,7 +787,7 @@ describe("message commands", () => {
     expect(engine.snapshot.messages.s2?.map((m) => m.id)).toContain("sent-1");
   });
 
-  it("message.send defaults attachments to [] and omits model/provider/directory when absent", async () => {
+  it("message.send defaults attachments to [] and omits model/provider/directory/language when absent", async () => {
     const harness = await boot();
 
     await runCommand(harness, {

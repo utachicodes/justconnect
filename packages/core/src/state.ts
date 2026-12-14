@@ -22,6 +22,8 @@ export interface PendingSend {
   model?: string;
   provider?: string;
   directory?: string;
+  /** BCP-47 reply-language hint (see protocol `message.send`). */
+  language?: string;
 }
 
 /** A mutable projection of one session, mirroring the agent's own state. */
