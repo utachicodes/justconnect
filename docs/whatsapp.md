@@ -3,9 +3,9 @@
 Goal: control your coding agent from WhatsApp on the same phone, with no
 app to install. The WhatsApp side is a viewer channel on the relay
 (`services/relay`): pairing, rooms, snapshots, replay, and the bridge
-protocol are unchanged. This document is the design; the pure helpers
-in `services/relay/src/whatsapp.ts` land first, the webhook wiring in
-the relay follows in the same series.
+protocol are unchanged. Pure helpers live in
+`services/relay/src/whatsapp.ts`; the webhook wiring lives in
+`services/relay/src/relay.ts` behind the `WHATSAPP_*` env config.
 
 ## Why the relay, not the bridge
 
@@ -99,7 +99,7 @@ are not registered:
 - [x] Pure helpers (`services/relay/src/whatsapp.ts`) with tests:
   webhook verification, signature check, inbound parsing, command
   parsing, chunking, event translation.
-- [ ] Relay wiring: routes, synthetic viewer sockets, command routing,
+- [x] Relay wiring: routes, synthetic viewer sockets, command routing,
   outbound sender, env config in `services/relay/src/index.ts`.
-- [ ] Integration test: fake bridge over WebSocket plus signed webhook
-  POSTs end to end.
+- [x] Integration test: fake bridge over WebSocket plus signed webhook
+  POSTs end to end (`services/relay/src/whatsapp-relay.test.ts`).
