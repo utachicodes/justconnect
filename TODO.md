@@ -61,7 +61,7 @@ A user can pick Wolof, Hausa, or Bambara, speak or type a request, review the tr
 - [x] Add `CHANGELOG.md` and a versioning policy.
 - [ ] Add a post-publish smoke test: `npx justconnect@latest --help` plus one live pairing run. (The `--help` half is done: the release workflow installs the exact published version and runs `--help` after publish. The live pairing run is still pending.)
 - [ ] Add npm and install links to the landing footer.
-- [ ] Verify `npm i -g justconnect` on a clean machine for macOS, Linux, and Windows.
+- [ ] Verify `npm i -g justconnect` on a clean machine for macOS, Linux, and Windows. (Covered weekly by the `smoke.yml` install matrix; also verified by hand on macOS with `justconnect@0.1.2`, 2026-12-14.)
 
 ## Product and infrastructure
 

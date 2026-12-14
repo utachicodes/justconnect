@@ -1,0 +1,31 @@
+name: Install smoke
+
+# Weekly (and on demand): the published npm package must install and
+# run its --help on macOS, Linux, and Windows. This is the cross-
+# platform half of the post-publish smoke test in TODO.md; the release
+# workflow covers the exact-version check on Linux right after publish.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install published justconnect globally
+        run: npm install -g justconnect@latest
+      - name: Run installed binary --help
+        shell: bash
+        run: justconnect --help | grep -q "Usage:"
