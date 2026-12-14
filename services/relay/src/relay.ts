@@ -2,9 +2,11 @@ import { createServer, type Server } from "node:http";
 import express, { type Express } from "express";
 import { WebSocket, WebSocketServer } from "ws";
 import {
+  commandId,
   isObject,
   parseEnvelope,
   type BridgeToRelay,
+  type Command,
   type Event,
   type RelayToBridge,
   type RelayToViewer,
@@ -14,12 +16,36 @@ import {
   RoomRegistry,
   type Room,
   type RoomOptions,
+  type SocketLike,
 } from "./room.js";
+import {
+  isValidWhatsAppSignature,
+  parseWhatsAppCommand,
+  parseWhatsAppInbound,
+  verifyWhatsAppWebhook,
+  WhatsAppTranslator,
+  WHATSAPP_HELP_TEXT,
+  WHATSAPP_PAIRING_HINT,
+  type WhatsAppCommand,
+  type WhatsAppInboundMessage,
+} from "./whatsapp.js";
+
+export interface WhatsAppOptions {
+  verifyToken: string;
+  appSecret: string;
+  accessToken: string;
+  phoneNumberId: string;
+  graphVersion?: string;
+  /** Outbound sender override (tests); defaults to the Cloud API. */
+  sendText?: (to: string, text: string) => Promise<void>;
+}
 
 export interface RelayOptions extends RoomOptions {
   port: number;
   host: string;
   adminToken?: string;
+  /** When set, registers the WhatsApp webhook routes. See docs/whatsapp.md. */
+  whatsapp?: WhatsAppOptions;
 }
 
 type Role = "bridge" | "viewer" | null;
@@ -57,6 +83,7 @@ export function createRelay(options: RelayOptions): RelayInstance {
   const commandOwners = new Map<string, string>();
   const ownerKey = (roomID: string, commandID: string): string => `${roomID}\0${commandID}`;
   const startedAt = Date.now();
+  const wa = options.whatsapp;
 
   app.use((_req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
@@ -81,9 +108,251 @@ export function createRelay(options: RelayOptions): RelayInstance {
     res.json(registry.list());
   });
 
+  if (wa) {
+    app.get("/whatsapp/webhook", (req, res) => {
+      const challenge = verifyWhatsAppWebhook(
+        req.query as Record<string, string | string[] | undefined>,
+        wa.verifyToken,
+      );
+      if (challenge === null) {
+        res.status(403).send("Forbidden");
+        return;
+      }
+      res.status(200).send(challenge);
+    });
+
+    app.post(
+      "/whatsapp/webhook",
+      express.raw({ type: "application/json", limit: "1mb" }),
+      (req, res) => {
+        const raw: Buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.from("");
+        if (!isValidWhatsAppSignature(raw, req.header("x-hub-signature-256"), wa.appSecret)) {
+          res.status(401).send("Invalid signature");
+          return;
+        }
+        // Answer first: Meta retries slow webhooks, and processing is local.
+        res.status(200).send("ok");
+        let payload: unknown;
+        try {
+          payload = JSON.parse(raw.toString("utf8")) as unknown;
+        } catch {
+          return;
+        }
+        for (const message of parseWhatsAppInbound(payload)) {
+          if (waSeenMessages.has(message.id)) continue;
+          waSeenMessages.add(message.id);
+          if (waSeenMessages.size > 1000) {
+            const oldest = waSeenMessages.values().next().value;
+            if (oldest !== undefined) waSeenMessages.delete(oldest);
+          }
+          void handleWhatsAppMessage(message).catch((cause) =>
+            console.error("WhatsApp message handling failed:", cause),
+          );
+        }
+      },
+    );
+  }
+
   function broadcastViewers(room: Room, envelope: RelayToViewer, except?: WebSocket): void {
     for (const socket of room.viewers.values()) {
       if (socket !== except) send(socket as WebSocket, envelope);
+    }
+  }
+
+  // --- WhatsApp viewer channel (docs/whatsapp.md) ---
+
+  interface WhatsAppBinding {
+    token: string;
+    translator: WhatsAppTranslator;
+    online: boolean;
+  }
+
+  /** phone (wa_id) → binding. In-memory like rooms; see docs/whatsapp.md. */
+  const waBindings = new Map<string, WhatsAppBinding>();
+  /** (room id, command id) → command kind, to render results as texts. */
+  const waPendingKinds = new Map<string, WhatsAppCommand["kind"]>();
+  const waSeenMessages = new Set<string>();
+
+  async function sendWhatsAppText(to: string, text: string): Promise<void> {
+    if (!wa) return;
+    if (wa.sendText) {
+      await wa.sendText(to, text);
+      return;
+    }
+    const version = wa.graphVersion ?? "v21.0";
+    const res = await fetch(
+      `https://graph.facebook.com/${version}/${wa.phoneNumberId}/messages`,
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${wa.accessToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          to,
+          type: "text",
+          text: { body: text },
+        }),
+      },
+    );
+    if (!res.ok) {
+      console.error(`WhatsApp send to ${to} failed: ${res.status} ${await res.text()}`);
+    }
+  }
+
+  function handleWhatsAppViewerEnvelope(phone: string, data: string): void {
+    const binding = waBindings.get(phone);
+    if (!binding) return;
+    const envelope = parseEnvelope(data);
+    if (!envelope) return;
+    if (envelope.t === "result") {
+      const room = registry.byViewerToken(binding.token);
+      const key = room ? ownerKey(room.id, envelope.result.id) : undefined;
+      const kind = key ? waPendingKinds.get(key) : undefined;
+      if (key) waPendingKinds.delete(key);
+      if (kind) {
+        for (const text of binding.translator.renderResult(kind, envelope.result)) {
+          void sendWhatsAppText(phone, text).catch((cause) =>
+            console.error("WhatsApp send failed:", cause),
+          );
+        }
+      }
+      return;
+    }
+    if (envelope.t === "bridge.offline") {
+      const online = !envelope.offline;
+      if (online !== binding.online) {
+        binding.online = online;
+        void sendWhatsAppText(phone, envelope.offline ? "Bridge is offline." : "Bridge is back online.").catch(
+          (cause) => console.error("WhatsApp send failed:", cause),
+        );
+      }
+      return;
+    }
+    if (envelope.t === "event") {
+      if (envelope.event.type === "permission.reply") {
+        binding.translator.notePermissionReplied(envelope.event.properties.requestID);
+      }
+      for (const text of binding.translator.handleEvent(envelope.event)) {
+        void sendWhatsAppText(phone, text).catch((cause) =>
+          console.error("WhatsApp send failed:", cause),
+        );
+      }
+    }
+  }
+
+  function makeWhatsAppSocket(phone: string): SocketLike & { readyState: number } {
+    return {
+      readyState: WebSocket.OPEN,
+      send: (data: string) => handleWhatsAppViewerEnvelope(phone, data),
+    };
+  }
+
+  async function dispatchWhatsApp(
+    phone: string,
+    binding: WhatsAppBinding,
+    room: Room,
+    kind: WhatsAppCommand["kind"],
+    command: Command,
+  ): Promise<void> {
+    waPendingKinds.set(ownerKey(room.id, command.id), kind);
+    if (!sendCommandToBridge(room, binding.token, command)) {
+      waPendingKinds.delete(ownerKey(room.id, command.id));
+      await sendWhatsAppText(phone, "Failed: Bridge is offline.");
+    }
+  }
+
+  async function handleWhatsAppMessage(message: WhatsAppInboundMessage): Promise<void> {
+    const phone = message.from;
+    const command = parseWhatsAppCommand(message.text);
+    const binding = waBindings.get(phone);
+
+    if (!binding) {
+      if (command.kind !== "pair") {
+        await sendWhatsAppText(phone, WHATSAPP_PAIRING_HINT);
+        return;
+      }
+      const socket = makeWhatsAppSocket(phone);
+      try {
+        const { room, token } = registry.pair(command.code, socket);
+        waBindings.set(phone, { token, translator: new WhatsAppTranslator(), online: true });
+        await sendWhatsAppText(
+          phone,
+          `Paired with ${room.agent?.name ?? "your agent"}. Send /help to see commands.`,
+        );
+      } catch (cause) {
+        await sendWhatsAppText(
+          phone,
+          `Pairing failed: ${cause instanceof Error ? cause.message : String(cause)}`,
+        );
+      }
+      return;
+    }
+
+    const room = registry.byViewerToken(binding.token);
+    if (!room) {
+      waBindings.delete(phone);
+      await sendWhatsAppText(phone, WHATSAPP_PAIRING_HINT);
+      return;
+    }
+
+    switch (command.kind) {
+      case "help":
+        await sendWhatsAppText(phone, WHATSAPP_HELP_TEXT);
+        return;
+      case "pair":
+        await sendWhatsAppText(phone, "Already paired. Send /help to see commands.");
+        return;
+      case "sessions":
+        await dispatchWhatsApp(phone, binding, room, "sessions", {
+          id: commandId(),
+          type: "session.list",
+          properties: {},
+        });
+        return;
+      case "new":
+        await dispatchWhatsApp(phone, binding, room, "new", {
+          id: commandId(),
+          type: "session.create",
+          properties: command.title ? { title: command.title } : {},
+        });
+        return;
+      case "stop": {
+        const sessionID = room.snapshot?.selectedSessionID;
+        if (!sessionID) {
+          await sendWhatsAppText(phone, "No active session to stop.");
+          return;
+        }
+        await dispatchWhatsApp(phone, binding, room, "stop", {
+          id: commandId(),
+          type: "message.abort",
+          properties: { sessionID },
+        });
+        return;
+      }
+      case "approve":
+      case "deny": {
+        const requestID = binding.translator.takeLatestPermission();
+        if (!requestID) {
+          await sendWhatsAppText(phone, "No pending permission request.");
+          return;
+        }
+        const reply = command.kind === "deny" ? "reject" : command.mode;
+        await dispatchWhatsApp(phone, binding, room, command.kind, {
+          id: commandId(),
+          type: "permission.reply",
+          properties: { requestID, reply },
+        });
+        return;
+      }
+      case "message":
+        await dispatchWhatsApp(phone, binding, room, "message", {
+          id: commandId(),
+          type: "message.send",
+          properties: { text: command.text },
+        });
+        return;
     }
   }
 
@@ -135,19 +404,25 @@ export function createRelay(options: RelayOptions): RelayInstance {
     }
   }
 
+  /** Routes a command to the room's bridge, recording its owner for the result. */
+  function sendCommandToBridge(room: Room, token: string, command: Command): boolean {
+    if (!room.bridge || room.offline) return false;
+    commandOwners.set(ownerKey(room.id, command.id), token);
+    send(room.bridge as WebSocket, { t: "command", command });
+    return true;
+  }
+
   function handleViewer(client: Client, raw: ViewerToRelay): void {
     const room = client.room;
     if (!room) return error(client.ws, "Viewer is not paired.");
     switch (raw.t) {
       case "command": {
-        if (!room.bridge || room.offline) {
+        if (!sendCommandToBridge(room, client.token!, raw.command)) {
           return send(client.ws, {
             t: "result",
             result: { id: raw.command.id, ok: false, error: "Bridge is offline." },
           });
         }
-        commandOwners.set(ownerKey(room.id, raw.command.id), client.token!);
-        send(room.bridge as WebSocket, { t: "command", command: raw.command });
         break;
       }
       case "ping":
