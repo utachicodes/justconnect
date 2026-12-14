@@ -59,7 +59,7 @@ A user can pick Wolof, Hausa, or Bambara, speak or type a request, review the tr
 - [x] Deprecate the auto-created `0.0.0-stage` placeholder and `0.1.0`.
 - [x] Add a GitHub Actions release workflow: build, test, publish on tag with provenance, and create release notes.
 - [x] Add `CHANGELOG.md` and a versioning policy.
-- [ ] Add a post-publish smoke test: `npx justconnect@latest --help` plus one live pairing run.
+- [ ] Add a post-publish smoke test: `npx justconnect@latest --help` plus one live pairing run. (The `--help` half is done: the release workflow installs the exact published version and runs `--help` after publish. The live pairing run is still pending.)
 - [ ] Add npm and install links to the landing footer.
 - [ ] Verify `npm i -g justconnect` on a clean machine for macOS, Linux, and Windows.
 

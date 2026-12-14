@@ -70,6 +70,22 @@ jobs:
           else
             pnpm --filter justconnect publish --access public --provenance
           fi
+      # Post-publish smoke: the exact version just published must install
+      # and run. Retries cover registry propagation lag after publish.
+      - name: Post-publish smoke test (installed package --help)
+        if: github.event_name == 'push' || inputs.dry_run == false
+        run: |
+          version="$(node -p "require('./packages/bridge/package.json').version")"
+          for attempt in $(seq 1 12); do
+            if npx -y "justconnect@$version" --help 2>/dev/null | grep -q "Usage:"; then
+              echo "Installed justconnect@$version --help works."
+              exit 0
+            fi
+            echo "Attempt $attempt: justconnect@$version not available yet, waiting..."
+            sleep 10
+          done
+          echo "Installed package smoke test failed after 2 minutes." >&2
+          exit 1
 
   github-release:
     name: GitHub release
