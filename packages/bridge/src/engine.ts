@@ -303,6 +303,7 @@ export class BridgeEngine {
           ...(p.model ? { model: p.model } : {}),
           ...(p.provider ? { provider: p.provider } : {}),
           ...(p.directory ? { directory: p.directory } : {}),
+          ...(p.language ? { language: p.language } : {}),
         });
         // Adapters usually emit this themselves; the reducer dedupes by id, so
         // emitting again guarantees the client gets it even for silent CLIs.

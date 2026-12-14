@@ -146,6 +146,9 @@ export class CliAdapter implements Adapter {
     if (input.attachments.length > 0) {
       this.ctx?.log("warn", "This CLI adapter ignores attachments.");
     }
+    if (input.language) {
+      this.ctx?.log("warn", "This CLI adapter ignores the reply-language hint.");
+    }
     let sessionID = input.sessionID;
     if (!sessionID) {
       const session = await this.createSession({ directory: input.directory });

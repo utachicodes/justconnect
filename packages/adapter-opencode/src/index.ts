@@ -734,6 +734,11 @@ export class OpenCodeAdapter implements Adapter {
   }
 
   async sendMessage(input: SendInput): Promise<Message> {
+    if (input.language) {
+      // No instruction channel on the OpenCode prompt/message wire paths
+      // used here yet: accept the hint, say so, never rewrite user text.
+      this.ctx?.log("warn", "OpenCode adapter ignores the reply-language hint.");
+    }
     if (this.api === "v2") {
       if (input.model && input.provider) {
         await this.request(`/session/${encodeURIComponent(input.sessionID)}/model`, {

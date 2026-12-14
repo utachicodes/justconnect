@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DICTATION_LANGUAGES,
   appendFinal,
+  messageLanguageTag,
   withInterim,
   type FilePart,
 } from "@justconnect/core";
@@ -86,7 +87,7 @@ export function Composer({
     dictation.stop();
     const trimmed = text.trim();
     if (!trimmed && attachments.length === 0) return;
-    void jc.sendMessage(trimmed, attachments, model, provider);
+    void jc.sendMessage(trimmed, attachments, model, provider, messageLanguageTag(dictationLang));
     setText("");
     setAttachments([]);
     if (inputRef.current) inputRef.current.style.height = "auto";

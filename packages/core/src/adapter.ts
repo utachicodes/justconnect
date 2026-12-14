@@ -32,6 +32,12 @@ export interface SendInput {
   model?: string;
   provider?: string;
   directory?: string;
+  /**
+   * BCP-47 reply-language hint from the client. Adapters that cannot pass
+   * an instruction to their agent should ignore it (and say so), never
+   * rewrite the user's text.
+   */
+  language?: string;
 }
 
 /**

@@ -314,7 +314,7 @@ export function applyEvent(state: ClientState, event: Event): ClientState {
 export function addOptimisticMessage(
   state: ClientState,
   sessionID: string,
-  input: { text: string; attachments?: FilePart[]; model?: string; provider?: string; directory?: string },
+  input: { text: string; attachments?: FilePart[]; model?: string; provider?: string; directory?: string; language?: string },
   status: LocalSendStatus = { kind: "queued" },
 ): { state: ClientState; message: Message } {
   const id = newId();
@@ -339,6 +339,7 @@ export function addOptimisticMessage(
     ...(input.model ? { model: input.model } : {}),
     ...(input.provider ? { provider: input.provider } : {}),
     ...(input.directory ? { directory: input.directory } : {}),
+    ...(input.language ? { language: input.language } : {}),
   };
   return {
     message,

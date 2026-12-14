@@ -219,7 +219,7 @@ export function useJustConnect() {
   }, [apply]);
 
   const sendMessage = useCallback(
-    async (text: string, attachments: FilePart[] = [], model?: string, provider?: string) => {
+    async (text: string, attachments: FilePart[] = [], model?: string, provider?: string, language?: string) => {
       let sessionID = stateRef.current.selectedSessionID;
       if (!sessionID) {
         try {
@@ -235,7 +235,7 @@ export function useJustConnect() {
       const { state: next, message } = addOptimisticMessage(
         stateRef.current,
         sessionID,
-        { text, attachments, ...(model ? { model } : {}), ...(provider ? { provider } : {}) },
+        { text, attachments, ...(model ? { model } : {}), ...(provider ? { provider } : {}), ...(language ? { language } : {}) },
         { kind: connected ? "sending" : "queued" },
       );
       apply(next);
@@ -247,6 +247,7 @@ export function useJustConnect() {
           attachments,
           ...(model ? { model } : {}),
           ...(provider ? { provider } : {}),
+          ...(language ? { language } : {}),
         });
         apply(acceptSend(stateRef.current, message.id, result));
       } catch (cause) {

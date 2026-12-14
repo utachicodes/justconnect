@@ -95,6 +95,14 @@ describe("applyEvent", () => {
 });
 
 describe("optimistic sends", () => {
+  it("keeps the reply-language hint in the pending payload for replay", () => {
+    const { state: withLocal, message } = addOptimisticMessage(emptyClientState(), "s1", {
+      text: "Salaamalekum",
+      language: "wo-SN",
+    });
+    expect(stateForSession(withLocal, "s1").pendingSends[message.id]?.language).toBe("wo-SN");
+  });
+
   it("swaps a local message for the acknowledged one and clears its payload", () => {
     const { state: withLocal, message } = addOptimisticMessage(emptyClientState(), "s1", {
       text: "hi",

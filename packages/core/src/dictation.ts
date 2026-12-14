@@ -42,3 +42,12 @@ export function resolveDictationLanguage(id: string, deviceLanguage: string): st
   const found = DICTATION_LANGUAGES.find((lang) => lang.id === id);
   return found?.tag ?? deviceLanguage ?? "en-US";
 }
+
+/**
+ * Reply-language hint to send with a message for a dictation-language id:
+ * the explicit tag, or undefined for "device"/unknown ids (no preference —
+ * the agent follows the message itself). Pure, like the rest of this file.
+ */
+export function messageLanguageTag(id: string): string | undefined {
+  return DICTATION_LANGUAGES.find((lang) => lang.id === id)?.tag;
+}

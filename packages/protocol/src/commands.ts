@@ -24,6 +24,12 @@ export type Command =
         model?: string;
         provider?: string;
         directory?: string;
+        /**
+         * BCP-47 tag for the language the user wants the reply in
+         * (e.g. "wo-SN", "fr-FR"). Omitted = no preference. Adapters must
+         * not rewrite the user's text to apply it.
+         */
+        language?: string;
       };
     })
   | (CommandMeta & { type: "message.abort"; properties: { sessionID: string } })

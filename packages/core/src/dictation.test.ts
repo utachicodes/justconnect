@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   appendFinal,
   joinSegments,
+  messageLanguageTag,
   resolveDictationLanguage,
   withInterim,
 } from "./dictation.js";
@@ -29,6 +30,17 @@ describe("appendFinal / withInterim", () => {
   it("previews interim without committing it", () => {
     expect(withInterim("run tri", "age")).toBe("run tri age");
     expect(withInterim("run triage", "")).toBe("run triage");
+  });
+});
+
+describe("messageLanguageTag", () => {
+  it("returns the explicit tag for known ids", () => {
+    expect(messageLanguageTag("fr-FR")).toBe("fr-FR");
+    expect(messageLanguageTag("wo-SN")).toBe("wo-SN");
+  });
+  it("returns undefined for device/unknown ids (no preference)", () => {
+    expect(messageLanguageTag("device")).toBeUndefined();
+    expect(messageLanguageTag("nope")).toBeUndefined();
   });
 });
 
