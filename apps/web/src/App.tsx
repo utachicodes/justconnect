@@ -128,6 +128,43 @@ function PairCard({ jc }: { jc: JustConnect }) {
           </p>
         </div>
       </div>
+
+      {jc.savedEnvironments.length > 0 && (
+        <div className="pair-step">
+          <span className="pair-number" aria-hidden="true">3</span>
+          <div className="pair-body">
+            <h2>Your environments</h2>
+            <p className="pair-note">Machines you paired this browser with. Open one to switch.</p>
+            <ul className="env-list">
+              {jc.savedEnvironments.map((saved) => (
+                <li key={saved.environment.id} className="env-row">
+                  <span className="env-name">
+                    {saved.environment.name}
+                    {saved.environment.platform && (
+                      <span className="env-platform"> · {saved.environment.platform}</span>
+                    )}
+                  </span>
+                  <span className="env-actions">
+                    <button
+                      className="connect-button"
+                      disabled={!saved.token || busy}
+                      onClick={() => jc.switchEnvironment(saved)}
+                    >
+                      {saved.token ? "Open" : "Pair again"}
+                    </button>
+                    <button
+                      className="copy-button"
+                      onClick={() => jc.forgetEnvironment(saved.environment.id)}
+                    >
+                      Forget
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

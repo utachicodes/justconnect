@@ -1,7 +1,9 @@
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { homedir } from "node:os";
+import { homedir, hostname } from "node:os";
+
+import type { EnvironmentInfo } from "@justconnect/core";
 
 export interface BridgeConfig {
   relay: string;
@@ -9,6 +11,12 @@ export interface BridgeConfig {
   token: string;
   adapter: string;
   options: Record<string, string>;
+  /**
+   * This bridge's environment identity: a stable id generated once and
+   * persisted with the bridge identity, plus a display name (flag/env,
+   * else the machine hostname).
+   */
+  environment: EnvironmentInfo;
 }
 
 export const configPath = (): string =>
@@ -67,12 +75,37 @@ export function loadOrCreateConfig(args: Record<string, string | boolean>): Brid
   const adapter = stringValue(args.adapter) ?? (typeof saved.adapter === "string" && saved.adapter.trim() ? saved.adapter : undefined) ?? "opencode";
   const code = stringValue(args.code) ?? (typeof saved.code === "string" && saved.code.trim() ? saved.code : undefined) ?? randomInt(0, 1_000_000).toString().padStart(6, "0");
 
+  const savedEnvironment =
+    saved.environment !== null &&
+    typeof saved.environment === "object" &&
+    !Array.isArray(saved.environment)
+      ? (saved.environment as Partial<EnvironmentInfo>)
+      : undefined;
+  const environmentName =
+    stringValue(args["environment-name"]) ??
+    stringValue(args.environment) ??
+    (typeof savedEnvironment?.name === "string" && savedEnvironment.name.trim()
+      ? savedEnvironment.name.trim()
+      : undefined) ??
+    (process.env.JUSTCONNECT_ENVIRONMENT_NAME?.trim() || undefined) ??
+    hostname().split(".")[0] ??
+    "default";
+  const environment: EnvironmentInfo = {
+    id:
+      typeof savedEnvironment?.id === "string" && savedEnvironment.id.trim()
+        ? savedEnvironment.id.trim()
+        : randomUUID(),
+    name: environmentName,
+    platform: process.platform,
+  };
+
   const config: BridgeConfig = {
     relay,
     code,
     token: saved.token ?? randomBytes(24).toString("hex"),
     adapter,
     options,
+    environment,
   };
 
   const path = configPath();

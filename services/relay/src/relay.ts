@@ -364,15 +364,19 @@ export function createRelay(options: RelayOptions): RelayInstance {
     // overwrite the fresh snapshot with stale state.
     if (room.bridge !== client.ws) return;
     switch (raw.t) {
-      case "snapshot":
+      case "snapshot": {
         if (!isObject(raw.snapshot) || typeof raw.snapshot.seq !== "number") {
           return error(client.ws, "Malformed snapshot.");
         }
-        registry.applySnapshot(room, raw.snapshot);
+        const snapshot = raw.snapshot.environment
+          ? raw.snapshot
+          : { ...raw.snapshot, environment: room.environment };
+        registry.applySnapshot(room, snapshot);
         // The bridge may have reconnected after events were missed. Give
         // already-paired viewers the authoritative state as well.
-        broadcastViewers(room, { t: "snapshot", snapshot: raw.snapshot });
+        broadcastViewers(room, { t: "snapshot", snapshot });
         break;
+      }
       case "event": {
         const event = raw.event as Event;
         if (!isObject(event) || typeof event.seq !== "number" || typeof event.type !== "string") {
@@ -448,6 +452,7 @@ export function createRelay(options: RelayOptions): RelayInstance {
       agent: room.agent,
       snapshot,
       replay,
+      environment: room.environment,
     });
     send(client.ws, { t: "bridge.offline", offline: room.offline });
   }
@@ -476,7 +481,7 @@ export function createRelay(options: RelayOptions): RelayInstance {
         if (envelope.t === "bridge.hello") {
           let room;
           try {
-            ({ room } = registry.registerBridge(envelope.code, envelope.token, envelope.agent));
+            ({ room } = registry.registerBridge(envelope.code, envelope.token, envelope.agent, envelope.environment));
           } catch (cause) {
             error(ws, cause instanceof Error ? cause.message : "Bridge registration failed.");
             return;
@@ -524,7 +529,7 @@ export function createRelay(options: RelayOptions): RelayInstance {
         if (envelope.t === "bridge.hello") {
           // A live bridge re-announces itself to extend its pairing code.
           try {
-            const { room } = registry.registerBridge(envelope.code, envelope.token, envelope.agent);
+            const { room } = registry.registerBridge(envelope.code, envelope.token, envelope.agent, envelope.environment);
             registry.attachBridge(room, ws);
             client.room = room;
             send(ws, { t: "bridge.ack", roomID: room.id, codeExpiresAt: room.expiresAt });

@@ -336,12 +336,15 @@ interface Harness {
 const harnesses: Harness[] = [];
 let errorSpy: ReturnType<typeof vi.spyOn>;
 
+const TEST_ENVIRONMENT = { id: "env-test", name: "Testbox", platform: "darwin" };
+
 const configFor = (url: string, options: Record<string, string> = {}): BridgeConfig => ({
   relay: url,
   code: "123456",
   token: "t".repeat(48),
   adapter: "fake",
   options,
+  environment: TEST_ENVIRONMENT,
 });
 
 async function startFakeRelay(): Promise<{ relay: FakeRelay; url: string }> {
@@ -408,7 +411,11 @@ describe("BridgeEngine boot and hydration", () => {
       code: "123456",
       token: "t".repeat(48),
       agent: adapter.info(),
+      environment: TEST_ENVIRONMENT,
     });
+    // Hydration emits the hello event before the socket opens, so it
+    // is asserted on engine state rather than the wire here.
+    expect(engine.snapshot.environment).toEqual(TEST_ENVIRONMENT);
 
     const snapshotEnv = relay.received.find((e) => e.t === "snapshot");
     if (!snapshotEnv || snapshotEnv.t !== "snapshot") throw new Error("No snapshot envelope");
@@ -417,6 +424,7 @@ describe("BridgeEngine boot and hydration", () => {
     expect(snapshot.models).toEqual(adapter.models);
     expect(snapshot.sessions.map((s) => s.id).sort()).toEqual(["s1", "s2"]);
     expect(snapshot.selectedSessionID).toBe("s2");
+    expect(snapshot.environment).toEqual(TEST_ENVIRONMENT);
     expect(snapshot.messages.s2?.map((m) => m.id)).toEqual(["hist-s2"]);
     expect(snapshot.seq).toBeGreaterThan(0);
 

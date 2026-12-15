@@ -195,3 +195,63 @@ describe("RoomRegistry", () => {
     expect(room.replay.map((e) => e.seq)).toEqual([11]);
   });
 });
+
+describe("RoomRegistry environments", () => {
+  const envA = { id: "env-a", name: "Laptop", platform: "darwin" };
+  const envB = { id: "env-b", name: "Server", platform: "linux" };
+
+  it("stores the declared environment and lists it", () => {
+    const registry = new RoomRegistry();
+    const { room } = registry.registerBridge("111111", token, agent, envA);
+    expect(room.environment).toEqual(envA);
+    expect(registry.list()[0]?.environment).toEqual(envA);
+    expect(registry.listEnvironments()).toEqual([
+      { environment: envA, online: false, rooms: 1 },
+    ]);
+    registry.attachBridge(room, socket());
+    expect(registry.listEnvironments()[0]?.online).toBe(true);
+  });
+
+  it("falls back to agent.environment, then synthesizes one", () => {
+    const registry = new RoomRegistry();
+    const declared: typeof agent & { environment: typeof envB } = { ...agent, environment: envB };
+    const { room } = registry.registerBridge("222222", token, declared);
+    expect(room.environment).toEqual(envB);
+
+    const bare = new RoomRegistry().registerBridge("333333", token, agent);
+    expect(bare.room.environment.id).toMatch(/^env-/);
+    expect(bare.room.environment.name.length).toBeGreaterThan(0);
+  });
+
+  it("re-registering with a new declaration updates the room environment", () => {
+    const registry = new RoomRegistry();
+    registry.registerBridge("444444", token, agent, envA);
+    const again = registry.registerBridge("444444", token, agent, { ...envA, name: "Laptop Pro" });
+    expect(again.room.environment.name).toBe("Laptop Pro");
+    // An undeclared re-register keeps the previous declaration.
+    const silent = registry.registerBridge("444444", token, agent);
+    expect(silent.room.environment.name).toBe("Laptop Pro");
+  });
+
+  it("groups multiple rooms sharing one environment id", () => {
+    const registry = new RoomRegistry();
+    const first = registry.registerBridge("555555", token, agent, envA);
+    registry.registerBridge("666666", "b".repeat(48), agent, envA);
+    registry.registerBridge("777777", "c".repeat(48), agent, envB);
+    registry.attachBridge(first.room, socket());
+    const groups = registry.listEnvironments();
+    expect(groups).toHaveLength(2);
+    expect(groups.find((g) => g.environment.id === "env-a"))
+      .toMatchObject({ online: true, rooms: 2 });
+    expect(groups.find((g) => g.environment.id === "env-b"))
+      .toMatchObject({ online: false, rooms: 1 });
+  });
+
+  it("ignores malformed declarations", () => {
+    const registry = new RoomRegistry();
+    const { room } = registry.registerBridge(
+      "888888", token, agent, { id: " ", name: "x" } as never,
+    );
+    expect(room.environment.id).not.toBe(" ");
+  });
+});

@@ -184,13 +184,13 @@ describe("loadOrCreateConfig overrides", () => {
       options: {},
     }));
 
-    expect(loadOrCreateConfig({})).toEqual({
+    expect(loadOrCreateConfig({})).toEqual(expect.objectContaining({
       relay: "wss://saved.example/ws",
       code: "111111",
       token: "saved-token",
       adapter: "saved-adapter",
       options: {},
-    });
+    }));
   });
 
   it("fills gaps from defaults around a partial saved config", () => {
@@ -257,13 +257,13 @@ describe("loadOrCreateConfig overrides", () => {
 
     const config = loadOrCreateConfig({ relay: true, code: true, adapter: true, dir: true });
 
-    expect(config).toEqual({
+    expect(config).toEqual(expect.objectContaining({
       relay: "wss://saved.example/ws",
       code: "111111",
       token: "saved-token",
       adapter: "saved-adapter",
       options: { dir: "/saved" },
-    });
+    }));
   });
 
   it("ignores boolean args for string fields in favour of defaults when nothing is saved", () => {
@@ -379,5 +379,43 @@ describe("loadOrCreateConfig invalid and corrupt input", () => {
     process.env.JUSTCONNECT_CONFIG = dir;
 
     expect(() => loadOrCreateConfig({})).toThrow(/EISDIR/);
+  });
+});
+
+describe("environment identity", () => {
+  it("generates a stable id and a hostname-derived name on first run, persisted after", () => {
+    const first = loadOrCreateConfig({});
+    expect(first.environment.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(first.environment.name.length).toBeGreaterThan(0);
+    expect(typeof first.environment.platform).toBe("string");
+    const second = loadOrCreateConfig({});
+    expect(second.environment).toEqual(first.environment);
+  });
+
+  it("honors --environment-name and keeps the saved id", () => {
+    const first = loadOrCreateConfig({ "environment-name": "Build Server" });
+    expect(first.environment.name).toBe("Build Server");
+    const renamed = loadOrCreateConfig({ "environment-name": "CI Box" });
+    expect(renamed.environment.id).toBe(first.environment.id);
+    expect(renamed.environment.name).toBe("CI Box");
+  });
+
+  it("falls back to JUSTCONNECT_ENVIRONMENT_NAME without a flag", () => {
+    const original = process.env.JUSTCONNECT_ENVIRONMENT_NAME;
+    process.env.JUSTCONNECT_ENVIRONMENT_NAME = "Env Box";
+    try {
+      expect(loadOrCreateConfig({}).environment.name).toBe("Env Box");
+    } finally {
+      restoreEnv("JUSTCONNECT_ENVIRONMENT_NAME", original);
+    }
+  });
+
+  it("keeps a saved environment id and name verbatim", () => {
+    writeSaved(JSON.stringify({
+      relay: DEFAULT_RELAY,
+      environment: { id: "env-saved", name: "Tower", platform: "linux" },
+    }));
+    const loaded = loadOrCreateConfig({});
+    expect(loaded.environment).toEqual({ id: "env-saved", name: "Tower", platform: process.platform });
   });
 });

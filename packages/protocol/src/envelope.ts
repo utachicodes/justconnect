@@ -1,10 +1,17 @@
 import type { Command, CommandResult } from "./commands.js";
 import type { Event } from "./events.js";
-import type { AgentInfo, Snapshot } from "./types.js";
+import type { AgentInfo, EnvironmentInfo, Snapshot } from "./types.js";
 
 /** One WebSocket, two roles. The first message a socket sends declares its role. */
 export type BridgeToRelay =
-  | { t: "bridge.hello"; code: string; token: string; agent: AgentInfo }
+  | {
+      t: "bridge.hello";
+      code: string;
+      token: string;
+      agent: AgentInfo;
+      /** This bridge's environment declaration. Optional for forward compatibility. */
+      environment?: EnvironmentInfo;
+    }
   | { t: "snapshot"; snapshot: Snapshot }
   | { t: "event"; event: Event }
   | { t: "result"; result: CommandResult }
@@ -30,6 +37,8 @@ export type RelayToViewer =
       agent: AgentInfo | null;
       snapshot: Snapshot | null;
       replay: Event[];
+      /** The room's environment, when the bridge declares one. */
+      environment?: EnvironmentInfo;
     }
   | { t: "event"; event: Event }
   | { t: "snapshot"; snapshot: Snapshot }

@@ -63,6 +63,12 @@ A user can pick Wolof, Hausa, or Bambara, speak or type a request, review the tr
 - [ ] Add npm and install links to the landing footer.
 - [x] Verify `npm i -g justconnect` on a clean machine for macOS, Linux, and Windows. (Weekly `smoke.yml` matrix; first dispatched run 2026-12-14 passed on all three OSes. Also verified by hand on macOS with `justconnect@0.1.2`.)
 
+## Environments (multi-machine)
+
+- [x] Bridge-declared environments: stable persisted id + name (`--environment-name`), carried on `bridge.hello`/hello event/snapshot/`paired`; relay groups rooms by environment. See `docs/environments.md`.
+- [x] Web viewer remembers paired environments per device and switches by resuming the saved token; current environment shown in the chat sidebar.
+- [ ] Simultaneous multi-environment view: keep several rooms connected at once and badge activity per environment instead of switching one at a time.
+
 ## Product and infrastructure
 
 - [ ] Real adapters for Codex, Aider, and Gemini; today the CLI adapter only has presets.

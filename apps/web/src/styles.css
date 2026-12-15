@@ -757,3 +757,10 @@ code, pre { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
   }
   .message-agent .text-part { color: #33383b; }
 }
+
+.env-list{list-style:none;margin:.5rem 0 0;padding:0;display:flex;flex-direction:column;gap:.4rem}
+.env-row{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.5rem .75rem;border:1px solid var(--border, #e3e0d9);border-radius:10px}
+.env-name{font-weight:600}
+.env-platform{font-weight:400;opacity:.65}
+.env-actions{display:flex;gap:.4rem}
+.env-chip{margin-left:.5rem;padding:.1rem .5rem;border-radius:999px;background:var(--accent-soft, #eef3ec);font-size:.75rem}

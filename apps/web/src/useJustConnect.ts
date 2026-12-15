@@ -8,8 +8,12 @@ import {
   createBackoff,
   discardLocalMessage,
   emptyClientState,
+  normalizeEnvironment,
   normalizePairingCode,
   parseEnvelope,
+  removeSavedEnvironment,
+  sortEnvironments,
+  upsertSavedEnvironment,
   selectSession as selectSessionState,
   setLocalSendStatus,
   type ClientState,
@@ -17,10 +21,38 @@ import {
   type CommandType,
   type FilePart,
   type Message,
+  type SavedEnvironment,
   type ViewerToRelay,
 } from "@justconnect/core";
 
 const TOKEN_KEY = "justconnect.viewerToken";
+const ENVIRONMENTS_KEY = "justconnect.environments";
+
+function loadSavedEnvironments(): SavedEnvironment[] {
+  try {
+    const raw = localStorage.getItem(ENVIRONMENTS_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const out: SavedEnvironment[] = [];
+    for (const entry of parsed) {
+      if (typeof entry !== "object" || entry === null) continue;
+      const record = entry as Record<string, unknown>;
+      const environment = normalizeEnvironment(record.environment);
+      if (!environment) continue;
+      out.push({
+        environment,
+        ...(typeof record.token === "string" && record.token
+          ? { token: record.token }
+          : {}),
+        lastSeenAt: typeof record.lastSeenAt === "number" ? record.lastSeenAt : 0,
+      });
+    }
+    return sortEnvironments(out);
+  } catch {
+    return [];
+  }
+}
 
 export type ConnectionStatus = "idle" | "pairing" | "connecting" | "connected" | "reconnecting";
 export type LogLevel = "debug" | "info" | "warn" | "error";
@@ -48,6 +80,7 @@ export function useJustConnect() {
   const [paired, setPaired] = useState(false);
   const [bridgeOffline, setBridgeOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savedEnvironments, setSavedEnvironments] = useState<SavedEnvironment[]>(loadSavedEnvironments);
   const [logs, setLogs] = useState<LogEntry[]>([]);
 
   const stateRef = useRef(state);
@@ -101,6 +134,21 @@ export function useJustConnect() {
         case "paired": {
           tokenRef.current = envelope.token;
           localStorage.setItem(TOKEN_KEY, envelope.token);
+          const environment = normalizeEnvironment(
+            envelope.environment ?? envelope.snapshot?.environment ?? envelope.agent?.environment,
+          );
+          if (environment) {
+            setSavedEnvironments((current) => {
+              const next = upsertSavedEnvironment(current, {
+                environment,
+                token: envelope.token,
+                lastSeenAt: Date.now(),
+                online: envelope.snapshot !== null,
+              });
+              localStorage.setItem(ENVIRONMENTS_KEY, JSON.stringify(next));
+              return next;
+            });
+          }
           setPaired(true);
           let next = envelope.snapshot
             ? applySnapshot(stateRef.current, envelope.snapshot)
@@ -205,6 +253,34 @@ export function useJustConnect() {
     },
     [connect],
   );
+
+  /** Switches to a previously paired environment by resuming its room
+   *  with the token saved on this device. State resets so the previous
+   *  environment's sessions never mix into the new one. */
+  const switchEnvironment = useCallback(
+    (saved: SavedEnvironment) => {
+      if (!saved.token) return;
+      manualClose.current = false;
+      tokenRef.current = saved.token;
+      localStorage.setItem(TOKEN_KEY, saved.token);
+      setError(null);
+      setPaired(false);
+      setBridgeOffline(false);
+      pendingRef.current.clear();
+      apply(emptyClientState());
+      wsRef.current?.close();
+      connect({ t: "resume", token: saved.token });
+    },
+    [apply, connect],
+  );
+
+  const forgetEnvironment = useCallback((environmentID: string) => {
+    setSavedEnvironments((current) => {
+      const next = removeSavedEnvironment(current, environmentID);
+      localStorage.setItem(ENVIRONMENTS_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
 
   const disconnect = useCallback(() => {
     manualClose.current = true;
@@ -331,6 +407,10 @@ export function useJustConnect() {
     logs,
     setError,
     pair,
+    switchEnvironment,
+    forgetEnvironment,
+    savedEnvironments,
+    currentEnvironment: state.environment,
     disconnect,
     sendCommand,
     sendMessage,

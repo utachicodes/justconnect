@@ -1,5 +1,6 @@
 import type {
   AgentInfo,
+  EnvironmentInfo,
   Message,
   Part,
   PermissionRequest,
@@ -16,7 +17,10 @@ interface EventMeta {
 
 /** Bridge → relay → clients. Forward-compatible: unknown types are ignored. */
 export type Event =
-  | (EventMeta & { type: "hello"; properties: { agent: AgentInfo; models: unknown[] } })
+  | (EventMeta & {
+      type: "hello";
+      properties: { agent: AgentInfo; models: unknown[]; environment?: EnvironmentInfo };
+    })
   | (EventMeta & { type: "session.upsert"; properties: { session: Session } })
   | (EventMeta & { type: "session.remove"; properties: { sessionID: string } })
   | (EventMeta & { type: "message.upsert"; properties: { message: Message } })

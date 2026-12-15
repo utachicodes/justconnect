@@ -1,15 +1,15 @@
 # AGENTS.md - justconnect
 
 ## Project shape
-- pnpm workspace, ESM, TypeScript with `NodeNext` for Node packages and `Bundler` for the web app.
+- Bun workspace (migrated from pnpm; `bun.lock` is the lockfile), ESM, TypeScript with `NodeNext` for Node packages and `Bundler` for the web app.
 - `@justconnect/protocol` is the only shared wire contract. Never put vendor-specific fields in it.
 - `@justconnect/core` is the shared pure state layer. It must stay free of I/O, timers, `WebSocket`, and React.
 - Node packages import each other with explicit `.js` extensions in source (NodeNext).
 
 ## Commands
-- `pnpm install`, `pnpm -r build`, `pnpm test`.
-- Run locally: `pnpm dev:relay`, `pnpm dev:bridge -- --adapter opencode`, `pnpm dev:web`.
-- Build bridge dependencies together (`pnpm -r build`); building only the bridge leaves stale adapter dist files.
+- `bun install`, `bun run build`, `bun run test` (`bunx tsc -b` for typecheck, `bun run lint` for eslint).
+- Run locally: `bun run dev:relay`, `bun run dev:bridge -- --adapter opencode`, `bun run dev:web`.
+- Build bridge dependencies together (`bun run build`); building only the bridge leaves stale adapter dist files. Publishing still uses `npm publish` (provenance), see the root `release` script.
 
 ## House rules
 - **Pure reducer**: `applyEvent` and `applySnapshot` in `packages/core/src/reducer.ts` take state + input and return state. No `fetch`, no `setTimeout`, no logging, no globals.

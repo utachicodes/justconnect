@@ -194,6 +194,29 @@ describe("relay WebSocket flow", () => {
     expect(result.t).toBe("result");
     if (result.t === "result") expect(result.result.ok).toBe(true);
   });
+  it("carries the bridge-declared environment to paired viewers and stamps snapshots", async () => {
+    const { relay, url } = await startRelay();
+    const environment = { id: "env-relay-test", name: "Relay Testbox", platform: "linux" };
+    const bridge = await openSocket(url);
+    sockets.push(bridge);
+    const ackPromise = next(bridge, (e) => e.t === "bridge.ack");
+    send(bridge, { t: "bridge.hello", code: "654321", token: "e".repeat(48), agent, environment });
+    await ackPromise;
+
+    const { viewer, paired } = await pairViewer(url, "654321");
+    sockets.push(viewer);
+    expect(paired.environment).toEqual(environment);
+
+    const snapshotPromise = next(viewer, (e) => e.t === "snapshot");
+    send(bridge, { t: "snapshot", snapshot: snap(1) });
+    const stamped = await snapshotPromise;
+    if (stamped.t !== "snapshot") throw new Error("Expected a snapshot envelope");
+    expect(stamped.snapshot.environment).toEqual(environment);
+
+    const environments = relay.registry.listEnvironments();
+    expect(environments).toEqual([{ environment, online: true, rooms: 1 }]);
+  });
+
 
   it("rejects an invalid bridge token without taking the relay down", async () => {
     const relay = createRelay({

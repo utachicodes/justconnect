@@ -2,9 +2,26 @@ import { randomBytes, randomUUID } from "node:crypto";
 import {
   isValidPairingCode,
   type AgentInfo,
+  type EnvironmentInfo,
   type Event,
   type Snapshot,
 } from "@justconnect/protocol";
+
+/** The environment a bridge declares in `bridge.hello`, if well-formed. */
+export function normalizeDeclaredEnvironment(value: unknown): EnvironmentInfo | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const raw = value as Record<string, unknown>;
+  const id = typeof raw.id === "string" ? raw.id.trim() : "";
+  const name = typeof raw.name === "string" ? raw.name.trim() : "";
+  if (!id || !name) return undefined;
+  return {
+    id,
+    name,
+    ...(typeof raw.platform === "string" && raw.platform.trim()
+      ? { platform: raw.platform.trim() }
+      : {}),
+  };
+}
 
 export interface SocketLike {
   send(data: string): void;
@@ -29,6 +46,8 @@ export interface Room {
   code: string;
   token: string;
   agent: AgentInfo | null;
+  /** This bridge's declared environment (synthesized when undeclared). */
+  environment: EnvironmentInfo;
   snapshot: Snapshot | null;
   replay: Event[];
   bridge: SocketLike | null;
@@ -59,14 +78,47 @@ export class RoomRegistry {
   }
 
   /** Room summaries for the admin endpoint — no codes or tokens. */
-  list(): Array<{ id: string; agent: string | null; online: boolean; viewers: number; lastSeq: number }> {
+  list(): Array<{
+    id: string;
+    agent: string | null;
+    environment: EnvironmentInfo;
+    online: boolean;
+    viewers: number;
+    lastSeq: number;
+  }> {
     return [...this.rooms.values()].map((room) => ({
       id: room.id,
       agent: room.agent?.platform ?? null,
+      environment: room.environment,
       online: !room.offline,
       viewers: room.viewers.size,
       lastSeq: room.lastSeq,
     }));
+  }
+
+  /** Rooms grouped by environment — one entry per declared environment. */
+  listEnvironments(): Array<{
+    environment: EnvironmentInfo;
+    online: boolean;
+    rooms: number;
+  }> {
+    const byID = new Map<string, { environment: EnvironmentInfo; online: boolean; rooms: number }>();
+    for (const room of this.rooms.values()) {
+      const existing = byID.get(room.environment.id);
+      if (existing) {
+        existing.online = existing.online || !room.offline;
+        existing.rooms += 1;
+      } else {
+        byID.set(room.environment.id, {
+          environment: room.environment,
+          online: !room.offline,
+          rooms: 1,
+        });
+      }
+    }
+    return [...byID.values()].sort((a, b) =>
+      a.environment.name.localeCompare(b.environment.name),
+    );
   }
 
   get viewerCount(): number {
@@ -79,14 +131,23 @@ export class RoomRegistry {
     return randomBytes(24).toString("hex");
   }
 
-  registerBridge(code: string, token: string, agent: AgentInfo): { room: Room; reconnected: boolean } {
+  registerBridge(
+    code: string,
+    token: string,
+    agent: AgentInfo,
+    environment?: EnvironmentInfo,
+  ): { room: Room; reconnected: boolean } {
     if (!isValidPairingCode(code)) throw new Error("Invalid pairing code.");
     if (token.length < 32) throw new Error("Invalid bridge token.");
+    const declared =
+      normalizeDeclaredEnvironment(environment) ??
+      normalizeDeclaredEnvironment(agent.environment);
 
     const existing = this.rooms.get(code);
     if (existing) {
       if (existing.token !== token) throw new Error("That pairing code is already claimed.");
       existing.agent = agent;
+      if (declared) existing.environment = declared;
       existing.expiresAt = this.now() + this.options.codeTTLms;
       existing.offline = false;
       return { room: existing, reconnected: true };
@@ -97,6 +158,11 @@ export class RoomRegistry {
       code,
       token,
       agent,
+      environment: declared ?? {
+        id: `env-${randomUUID()}`,
+        name: agent.platform ?? "default",
+        ...(agent.environment?.platform ? { platform: agent.environment.platform } : {}),
+      },
       snapshot: null,
       replay: [],
       bridge: null,

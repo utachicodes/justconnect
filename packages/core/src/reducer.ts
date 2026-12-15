@@ -140,6 +140,9 @@ export function applySnapshot(_state: ClientState, snapshot: Snapshot): ClientSt
   const next: ClientState = {
     ...emptyClientState(),
     agent: snapshot.agent,
+    ...(snapshot.environment ?? snapshot.agent?.environment
+      ? { environment: snapshot.environment ?? snapshot.agent?.environment }
+      : {}),
     models: snapshot.models,
     sessions: snapshot.sessions,
     // Prefer an active session for the default selection; an archived
@@ -193,6 +196,12 @@ export function applyEvent(state: ClientState, event: Event): ClientState {
         ...next,
         agent: event.properties.agent,
         models: (event.properties.models as ModelInfo[]) ?? [],
+        ...(event.properties.environment ?? event.properties.agent.environment
+          ? {
+              environment:
+                event.properties.environment ?? event.properties.agent.environment,
+            }
+          : {}),
       };
 
     case "session.upsert": {
