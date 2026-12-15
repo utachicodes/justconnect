@@ -1,8 +1,8 @@
 name: Release
 
 # Publishes the single bundled `justconnect` npm package (packages/bridge).
-# Mirrors the root `release` script (`pnpm -r --filter './packages/**' build`
-# then `pnpm --filter justconnect publish --access public`), adding npm
+# Mirrors the root `release` script (`bun run build:packages`
+# then `npm publish` from packages/bridge), adding npm
 # provenance and a tag/version guard.
 #
 # On a `v*` tag push (e.g. `v0.1.3`, matching packages/bridge/package.json):
@@ -36,23 +36,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12.6.0
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
           # Never restore a cache in the job that publishes: what ships is
           # built from a clean install.
-      - run: pnpm install --frozen-lockfile
+      - run: bun install --frozen-lockfile
       - name: Checks (lint + typecheck + build + test)
         run: |
-          pnpm --filter @justconnect/web lint
-          pnpm lint:node
-          pnpm typecheck
-          pnpm -r --filter './packages/**' build
-          pnpm test
+          bun run lint:web
+          bun run lint:node
+          bun run typecheck
+          bun run build:packages
+          bun run test
       - name: Verify tag matches bridge version
         if: github.event_name == 'push'
         run: |
@@ -66,9 +64,9 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
-            pnpm --filter justconnect publish --access public --provenance --dry-run
+            (cd packages/bridge && npm publish --access public --provenance --dry-run)
           else
-            pnpm --filter justconnect publish --access public --provenance
+            (cd packages/bridge && npm publish --access public --provenance)
           fi
       # Post-publish smoke: the exact version just published must install
       # and run. Retries cover registry propagation lag after publish.

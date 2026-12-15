@@ -10,15 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12.6.0
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @justconnect/web lint
-      - run: pnpm lint:node
-      - run: pnpm -r build
-      - run: pnpm test
+      - run: bun install --frozen-lockfile
+      - run: bun run lint:web
+      - run: bun run lint:node
+      - run: bun run build
+      - run: bun run test

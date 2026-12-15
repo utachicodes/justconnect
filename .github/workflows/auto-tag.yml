@@ -39,25 +39,22 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
             echo "Tag $tag is missing; will check and tag."
           fi
-      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
         if: steps.version.outputs.exists == 'false'
-        with:
-          version: 12.6.0
       - uses: actions/setup-node@v4
         if: steps.version.outputs.exists == 'false'
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - run: bun install --frozen-lockfile
         if: steps.version.outputs.exists == 'false'
       - name: Checks (lint + typecheck + build + test)
         if: steps.version.outputs.exists == 'false'
         run: |
-          pnpm --filter @justconnect/web lint
-          pnpm lint:node
-          pnpm typecheck
-          pnpm -r --filter './packages/**' build
-          pnpm test
+          bun run lint:web
+          bun run lint:node
+          bun run typecheck
+          bun run build:packages
+          bun run test
       - name: Create and push version tag
         if: steps.version.outputs.exists == 'false'
         env:
