@@ -27,6 +27,7 @@ Options:
   --password <pw>    OpenCode password (auto-detected by default)
   --command <cmd>    Command for the generic CLI adapter
   --name <name>      Label shown for the agent
+  --environment-name <name>  Display name for this machine/environment (default: hostname)
   --help             Show this help
 
 Config is saved to ~/.config/justconnect/bridge.json (or JUSTCONNECT_CONFIG).`);

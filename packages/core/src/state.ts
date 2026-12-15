@@ -1,5 +1,6 @@
 import type {
   AgentInfo,
+  EnvironmentInfo,
   FilePart,
   Message,
   ModelInfo,
@@ -52,6 +53,8 @@ export const emptySessionState = (): SessionViewState => ({
 
 export interface ClientState {
   agent: AgentInfo | null;
+  /** The environment this state belongs to, when declared. */
+  environment?: EnvironmentInfo;
   models: ModelInfo[];
   sessions: Session[];
   selectedSessionID: string | null;
@@ -107,5 +110,6 @@ export function toSnapshot(state: ClientState): Snapshot {
     questions: Object.values(state.sessionStates).flatMap((s) => s.questions),
     statuses,
     ...(state.selectedSessionID ? { selectedSessionID: state.selectedSessionID } : {}),
+    ...(state.environment ? { environment: state.environment } : {}),
   };
 }

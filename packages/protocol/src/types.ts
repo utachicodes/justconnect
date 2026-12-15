@@ -139,6 +139,21 @@ export interface AgentInfo {
   version?: string;
   workspace?: string;
   capabilities: Capabilities;
+  /** The machine/environment this bridge runs in, when it declares one. */
+  environment?: EnvironmentInfo;
+}
+
+/**
+ * A named bridge endpoint — one machine running one bridge. A viewer may
+ * pair with several environments over time and switch between them; the
+ * relay room is one environment instance. Ids are opaque and stable per
+ * bridge identity (persisted by the bridge), never derived from secrets.
+ */
+export interface EnvironmentInfo {
+  id: string;
+  name: string;
+  /** OS platform label reported by the bridge, e.g. "darwin" or "linux". */
+  platform?: string;
 }
 
 /** Authoritative state, replayed to a client when it pairs or resumes. */
@@ -153,6 +168,8 @@ export interface Snapshot {
   questions: QuestionRequest[];
   statuses: Record<string, SessionStatus>;
   selectedSessionID?: string;
+  /** The environment this snapshot belongs to, when the bridge declares one. */
+  environment?: EnvironmentInfo;
 }
 
 export const emptySnapshot = (): Snapshot => ({

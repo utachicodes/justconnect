@@ -79,7 +79,11 @@ export class BridgeEngine {
     const sessions = await adapter.listSessions();
     for (const session of sessions) this.emit("session.upsert", { session });
     const models = await adapter.listModels();
-    this.emit("hello", { agent: adapter.info(), models });
+    this.emit("hello", {
+      agent: adapter.info(),
+      models,
+      environment: this.options.config.environment,
+    });
     const selected = sessions.find((session) => session.id === this.options.config.options.sessionID);
     if (selected) this.state = selectSession(this.state, selected.id);
     else {
@@ -145,6 +149,7 @@ export class BridgeEngine {
             code: config.code,
             token: config.token,
             agent: this.options.adapter.info(),
+            environment: config.environment,
           }),
         );
       });
@@ -208,6 +213,7 @@ export class BridgeEngine {
         code: config.code,
         token: config.token,
         agent: this.options.adapter.info(),
+        environment: config.environment,
       });
       // Relays older than this feature ignore a hello from a connected
       // bridge. A reconnect re-registers the room and extends the code too,

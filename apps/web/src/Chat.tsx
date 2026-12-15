@@ -173,6 +173,11 @@ export function Chat({ jc }: { jc: JustConnect }) {
           <div className="agent-line">
             <Icon name="terminal" size={15} />
             <span>{jc.state.agent?.name ?? "Connected agent"}</span>
+            {jc.currentEnvironment && (
+              <span className="env-chip" title="Current environment">
+                {jc.currentEnvironment.name}
+              </span>
+            )}
           </div>
           <button
             className="small-button wide"
