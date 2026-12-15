@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { partitionSessions, type Session } from "@justconnect/core";
 import { Composer } from "./Composer.js";
 import { Icon } from "./icons.js";
+import { InboxPanel } from "./InboxPanel.js";
 import { MessageList } from "./MessageList.js";
 import type { JustConnect } from "./useJustConnect.js";
 
@@ -93,6 +94,14 @@ export function Chat({ jc }: { jc: JustConnect }) {
           <Icon name="search" size={16} />
           <input placeholder="Search sessions" value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
+        <InboxPanel
+          jc={jc}
+          onSelectSession={(sessionID) => {
+            const session = jc.state.sessions.find((s) => s.id === sessionID);
+            if (session) select(session);
+            else jc.selectSession(sessionID);
+          }}
+        />
         <div className="session-list">
           {sessions.length === 0 && (
             <p className="muted sidebar-empty">
