@@ -108,6 +108,95 @@ export const geminiPreset: CliPreset = {
   },
 };
 
+/**
+ * Claude Code (`claude -p --output-format stream-json`). One JSON object
+ * per line: assistant messages carry text and tool_use blocks, user
+ * messages carry tool_result blocks, and a final result line ends the
+ * turn (its text duplicates the streamed assistant text, so it is only
+ * surfaced on error). Partial-message deltas are mapped too, for users
+ * who pass --include-partial-messages via extraArgs.
+ */
+export const claudePreset: CliPreset = {
+  name: "Claude Code",
+  command: "claude",
+  args: (prompt) => ["-p", prompt, "--output-format", "stream-json", "--verbose"],
+  parseMode: "jsonl",
+  inputMode: "arg",
+  mapJson: (value) => {
+    const type = str(value.type);
+    if (type === "assistant") {
+      const content = obj(value.message).content;
+      if (!Array.isArray(content)) return [];
+      const deltas: CliDelta[] = [];
+      for (const raw of content) {
+        const block = obj(raw);
+        if (block.type === "text") {
+          const text = str(block.text);
+          if (text) deltas.push({ kind: "text", text });
+        } else if (block.type === "tool_use") {
+          const id = str(block.id);
+          if (!id) continue;
+          const input = obj(block.input);
+          const rawTitle = str(input.command) || str(input.description) || str(block.name, "tool");
+          deltas.push({
+            kind: "tool",
+            id,
+            tool: str(block.name, "tool"),
+            status: "running",
+            title: rawTitle.length > 120 ? `${rawTitle.slice(0, 117)}...` : rawTitle,
+          });
+        }
+      }
+      return deltas;
+    }
+    if (type === "user") {
+      const content = obj(value.message).content;
+      if (!Array.isArray(content)) return [];
+      const deltas: CliDelta[] = [];
+      for (const raw of content) {
+        const block = obj(raw);
+        if (block.type !== "tool_result") continue;
+        const id = str(block.tool_use_id);
+        if (!id) continue;
+        const rawContent = block.content;
+        const output = typeof rawContent === "string"
+          ? rawContent
+          : Array.isArray(rawContent)
+            ? rawContent.map((part) => str(obj(part).text)).filter(Boolean).join("\n")
+            : "";
+        deltas.push({
+          kind: "tool",
+          id,
+          tool: "tool_result",
+          status: block.is_error === true ? "error" : "completed",
+          ...(output ? { output } : {}),
+        });
+      }
+      return deltas;
+    }
+    if (type === "stream_event") {
+      const event = obj(value.event);
+      const delta = obj(event.delta);
+      if (event.type === "content_block_delta" && delta.type === "text_delta") {
+        const text = str(delta.text);
+        return text ? [{ kind: "text", text }] : [];
+      }
+      return [];
+    }
+    if (type === "result") {
+      const subtype = str(value.subtype);
+      if (subtype.startsWith("error")) {
+        const errors = Array.isArray(value.errors)
+          ? value.errors.map((e) => str(e)).filter(Boolean).join("; ")
+          : "";
+        return [{ kind: "text", text: `\n[error] ${errors || str(value.result, "Claude turn failed")}\n` }];
+      }
+      return [];
+    }
+    return [];
+  },
+};
+
 /** Fallback: any CLI that prints plain text to stdout. */
 export const genericPreset: CliPreset = {
   name: "Generic CLI",
@@ -119,6 +208,7 @@ export const genericPreset: CliPreset = {
 
 export const presets: Record<string, CliPreset> = {
   codex: codexPreset,
+  claude: claudePreset,
   aider: aiderPreset,
   gemini: geminiPreset,
   generic: genericPreset,

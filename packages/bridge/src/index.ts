@@ -20,7 +20,7 @@ and prints a code to type at https://justconnect.utachi.website.
 
 Options:
   --relay <url>      Relay WebSocket URL (or JUSTCONNECT_RELAY)
-  --adapter <name>   opencode (default) | codex | aider | gemini | generic | /path/to/module
+  --adapter <name>   opencode (default) | codex | claude | aider | gemini | generic | /path/to/module
   --dir <path>       Project directory the agent works in (default: current directory)
   --code <6digits>   Reuse a specific pairing code
   --server <url>     OpenCode server URL (auto-detected by default)
@@ -51,9 +51,9 @@ async function makeAdapter(): Promise<Adapter> {
       directory: cwd ?? process.cwd(),
     });
   }
-  if (["codex", "aider", "gemini", "generic"].includes(name)) {
+  if (["codex", "claude", "aider", "gemini", "generic"].includes(name)) {
     return new CliAdapter({
-      preset: name as "codex" | "aider" | "gemini" | "generic",
+      preset: name as "codex" | "claude" | "aider" | "gemini" | "generic",
       ...(cwd ? { cwd } : {}),
       ...(config.options.command ? { command: config.options.command } : {}),
     });
