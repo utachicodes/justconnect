@@ -14,7 +14,7 @@ prompt, then **Send to agent**. Nothing fires on the tap alone.
 - The receiving agent session must run inside the OPENSOURCE workspace for
   the prompts to resolve (`AGENTS.md`, `FACTORY.md`, `loops/LOOP.md`,
   `registry.json`). Start OpenCode there, start the bridge
-  (`pnpm dev:bridge`), pair the phone, open the session.
+  (`bun run dev:bridge`), pair the phone, open the session.
 
 ## Commands
 

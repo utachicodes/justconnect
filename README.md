@@ -4,7 +4,7 @@
 [![Web](https://img.shields.io/badge/web-justconnect.utachi.website-000000?logo=vercel&logoColor=white)](https://justconnect.utachi.website)
 [![npm](https://img.shields.io/npm/v/justconnect?logo=npm&logoColor=white)](https://www.npmjs.com/package/justconnect)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org)
-[![pnpm](https://img.shields.io/badge/pnpm-12.6.0-F9AD00?logo=pnpm&logoColor=white)](https://pnpm.io)
+[![Bun](https://img.shields.io/badge/bun-1.4.5-000000?logo=bun&logoColor=white)](https://bun.sh)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -55,9 +55,9 @@ Enter the code in the browser once and the device stays paired. The agent works 
 Run from a checkout instead of npx:
 
 ```bash
-pnpm install
-pnpm -r build
-pnpm dev:bridge -- --adapter opencode
+bun install
+bun run build
+bun run dev:bridge -- --adapter opencode
 ```
 
 To try the full flow without installing an agent, use the generic CLI adapter. It echoes stdin and is useful for smoke tests.
@@ -138,7 +138,7 @@ The web PWA is deployed on Vercel at `justconnect.utachi.website`. The relay run
 docker compose up -d relay
 
 # local web build pointed at a relay
-VITE_RELAY_URL=wss://relay.example.com/ws pnpm --filter @justconnect/web build
+VITE_RELAY_URL=wss://relay.example.com/ws bun run --cwd apps/web build
 
 # bridge pointed at a relay
 justconnect --relay wss://relay.example.com/ws --adapter opencode
@@ -161,8 +161,8 @@ For multiple relay instances, replace the in-memory `RoomRegistry` with a Redis-
 ## Tests
 
 ```bash
-pnpm test      # reducer, room lifecycle, live relay WebSocket flow
-pnpm -r build  # typecheck and compile every workspace
+bun run test      # reducer, room lifecycle, live relay WebSocket flow
+bun run build  # typecheck and compile every workspace
 ```
 
 ## Roadmap

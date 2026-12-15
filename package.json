@@ -2,20 +2,21 @@
   "name": "justconnect",
   "version": "0.1.0",
   "private": true,
-  "description": "Universal remote control for AI coding agents — one bridge, any agent, any device.",
+  "description": "Universal remote control for AI coding agents \u2014 one bridge, any agent, any device.",
   "type": "module",
   "scripts": {
-    "build": "pnpm -r --filter './packages/**' --filter './services/**' build && pnpm --filter @justconnect/web build",
+    "build": "bun run --cwd packages/protocol build && bun run --cwd packages/core build && bun run --cwd packages/adapter-cli build && bun run --cwd packages/adapter-opencode build && bun run --cwd services/relay build && bun run --cwd packages/bridge build && bun run --cwd apps/web build",
+    "build:packages": "bun run --cwd packages/protocol build && bun run --cwd packages/core build && bun run --cwd packages/adapter-cli build && bun run --cwd packages/adapter-opencode build && bun run --cwd services/relay build && bun run --cwd packages/bridge build",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b --pretty false",
-    "lint": "pnpm run lint:web && pnpm run lint:node",
-    "lint:web": "pnpm --filter @justconnect/web lint",
+    "lint": "bun run lint:web && bun run lint:node",
+    "lint:web": "bun run --cwd apps/web lint",
     "lint:node": "eslint packages services",
-    "release": "pnpm -r --filter './packages/**' build && pnpm --filter justconnect publish --access public",
-    "dev:relay": "pnpm --filter @justconnect/relay dev",
-    "dev:web": "pnpm --filter @justconnect/web dev",
-    "dev:bridge": "pnpm --filter @justconnect/bridge dev -- --adapter opencode",
+    "release": "bun run build:packages && (cd packages/bridge && npm publish --access public)",
+    "dev:relay": "bun run --cwd services/relay dev",
+    "dev:web": "bun run --cwd apps/web dev",
+    "dev:bridge": "bun run --cwd packages/bridge dev -- --adapter opencode",
     "clean": "rm -rf packages/*/dist services/*/dist apps/web/dist"
   },
   "devDependencies": {
@@ -30,5 +31,10 @@
   },
   "engines": {
     "node": ">=20"
-  }
+  },
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "apps/*"
+  ]
 }
