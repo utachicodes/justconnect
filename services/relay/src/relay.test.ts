@@ -522,4 +522,77 @@ describe("snapshot/replay invariants", () => {
     expect(resultsOf(inboxA.seen).map((r) => r.result)).toEqual([{ room: "a" }]);
     expect(resultsOf(inboxB.seen).map((r) => r.result)).toEqual([{ room: "b" }]);
   });
+
+  it("ignores malformed bridge frames without crashing the relay", async () => {
+    const { url } = await startRelay();
+    const bridge = await connectBridge(url, "123456", bridgeTokenA);
+    const { viewer } = await pairViewer(url, "123456");
+    const viewerInbox = collect(viewer);
+
+    // Issue #35 reproduction: a malformed result frame must not crash the relay.
+    const err1 = next(bridge, (e) => e.t === "error");
+    send(bridge, { t: "result" });
+    const e1 = await err1;
+    expect(e1.t).toBe("error");
+    if (e1.t === "error") expect(e1.message).toMatch(/Malformed result/);
+
+    const err2 = next(bridge, (e) => e.t === "error");
+    send(bridge, { t: "result", result: null });
+    const e2 = await err2;
+    expect(e2.t).toBe("error");
+
+    const err3 = next(bridge, (e) => e.t === "error");
+    send(bridge, { t: "result", result: {} });
+    const e3 = await err3;
+    expect(e3.t).toBe("error");
+
+    const err4 = next(bridge, (e) => e.t === "error");
+    send(bridge, { t: "result", result: { id: 1 } });
+    const e4 = await err4;
+    expect(e4.t).toBe("error");
+
+    // Relay is still alive: normal event flow works after malformed frames.
+    const event = logEvent(1, "after-malformed");
+    const forwarded = next(viewer, (e) => e.t === "event" && e.event.type === "log");
+    send(bridge, { t: "event", event });
+    const got = await forwarded;
+    expect(got.t).toBe("event");
+    expect(eventsOf(viewerInbox.seen).some((ev) => ev.type === "log" && "properties" in ev && (ev as { properties: { message?: string } }).properties.message === "after-malformed")).toBe(true);
+  });
+
+  it("ignores malformed viewer command frames without crashing the relay", async () => {
+    const { url } = await startRelay();
+    const bridge = await connectBridge(url, "654321", bridgeTokenA);
+    const bridgeInbox = collect(bridge);
+    const { viewer } = await pairViewer(url, "654321");
+
+    const err1 = next(viewer, (e) => e.t === "error");
+    send(viewer, { t: "command" });
+    const e1 = await err1;
+    expect(e1.t).toBe("error");
+    if (e1.t === "error") expect(e1.message).toMatch(/Malformed command/);
+
+    const err2 = next(viewer, (e) => e.t === "error");
+    send(viewer, { t: "command", command: null });
+    const e2 = await err2;
+    expect(e2.t).toBe("error");
+
+    const err3 = next(viewer, (e) => e.t === "error");
+    send(viewer, { t: "command", command: {} });
+    const e3 = await err3;
+    expect(e3.t).toBe("error");
+
+    const err4 = next(viewer, (e) => e.t === "error");
+    send(viewer, { t: "command", command: { id: 1 } });
+    const e4 = await err4;
+    expect(e4.t).toBe("error");
+
+    // Relay is still alive: a valid command still reaches the bridge.
+    const cmdPromise = next(bridge, (e) => e.t === "command");
+    send(viewer, { t: "command", command: { id: "cmd-ok", type: "ping", properties: {} } });
+    const cmd = await cmdPromise;
+    expect(cmd.t).toBe("command");
+    if (cmd.t === "command") expect(cmd.command.id).toBe("cmd-ok");
+    expect(commandsOf(bridgeInbox.seen).some((c) => c.id === "cmd-ok")).toBe(true);
+  });
 });
