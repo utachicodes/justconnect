@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions release workflow (`.github/workflows/release.yml`) and this
   changelog with a versioning policy (see below).
 
+### Fixed
+
+- Web a11y: model/settings/debug sheets and the Factory confirm sheet now share
+  one `Sheet` dialog (`role="dialog"`, `aria-modal`, labelled by its title,
+  Escape to close, focus moved in on open, Tab trapped, focus restored to the
+  opener). Session rows are real buttons (Space and Enter both activate; Archive
+  is now a sibling, not nested), and Escape closes the mobile sidebar drawer.
+
 ## [0.1.2]
 
 Current published version of the bridge package (`packages/bridge`), which is

@@ -4,6 +4,7 @@ import { Composer } from "./Composer.js";
 import { Icon } from "./icons.js";
 import { InboxPanel } from "./InboxPanel.js";
 import { MessageList } from "./MessageList.js";
+import { Sheet } from "./Sheet.js";
 import type { JustConnect } from "./useJustConnect.js";
 
 type Sheet = "model" | "settings" | "debug" | null;
@@ -66,6 +67,15 @@ export function Chat({ jc }: { jc: JustConnect }) {
 
   const { createSession } = jc;
   useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sidebarOpen]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "n") return;
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -115,19 +125,22 @@ export function Chat({ jc }: { jc: JustConnect }) {
             <div
               key={session.id}
               className={`session-row ${session.id === jc.state.selectedSessionID ? "selected" : ""}`}
-              onClick={() => select(session)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(event) => event.key === "Enter" && select(session)}
             >
-              <span className={`status-dot ${session.status}`} />
-              <span className="session-copy">
-                <strong>{session.title}</strong>
-                {session.directory && <small>{session.directory}</small>}
-              </span>
+              <button
+                type="button"
+                className="session-main"
+                aria-current={session.id === jc.state.selectedSessionID ? "true" : undefined}
+                onClick={() => select(session)}
+              >
+                <span className={`status-dot ${session.status}`} />
+                <span className="session-copy">
+                  <strong>{session.title}</strong>
+                  {session.directory && <small>{session.directory}</small>}
+                </span>
+              </button>
               <button
                 className="icon-button small"
-                aria-label="Archive session"
+                aria-label={`Archive ${session.title}`}
                 onClick={(event) => {
                   event.stopPropagation();
                   void jc.sendCommand("session.archive", { sessionID: session.id }).catch(() => undefined);
@@ -231,12 +244,10 @@ export function Chat({ jc }: { jc: JustConnect }) {
       </main>
 
       {sheet && (
-        <div className="sheet-backdrop" onClick={() => setSheet(null)}>
-          <div className="sheet" onClick={(event) => event.stopPropagation()}>
-            <div className="sheet-header">
-              <h2>{sheet === "model" ? "Choose model" : sheet === "settings" ? "Settings" : "Debug log"}</h2>
-              <button className="icon-button" aria-label="Close" onClick={() => setSheet(null)}><Icon name="x" size={18} /></button>
-            </div>
+        <Sheet
+          title={sheet === "model" ? "Choose model" : sheet === "settings" ? "Settings" : "Debug log"}
+          onClose={() => setSheet(null)}
+        >
             {sheet === "model" && (
               <div className="sheet-body model-list">
                 {jc.state.models.length === 0 && <p className="muted">This agent does not expose a model list.</p>}
@@ -276,8 +287,7 @@ export function Chat({ jc }: { jc: JustConnect }) {
                 ))}
               </div>
             )}
-          </div>
-        </div>
+        </Sheet>
       )}
     </div>
   );

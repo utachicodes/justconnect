@@ -6,6 +6,7 @@ import {
   type FactoryCommand,
 } from "@justconnect/core";
 import { Icon } from "./icons.js";
+import { Sheet } from "./Sheet.js";
 import type { JustConnect } from "./useJustConnect.js";
 
 const SCOPE_KEY = "justconnect.factoryScope";
@@ -73,22 +74,14 @@ export function FactoryBar({
       </div>
 
       {active && (
-        <div className="sheet-backdrop" onClick={() => setActive(null)}>
-          <div
-            className="sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${active.label} command`}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="sheet-header">
-              <h2>
-                <Icon name="bolt" size={15} /> {active.label}
-              </h2>
-              <button className="icon-button" aria-label="Close" onClick={() => setActive(null)}>
-                <Icon name="x" size={18} />
-              </button>
-            </div>
+        <Sheet
+          title={
+            <>
+              <Icon name="bolt" size={15} /> {active.label}
+            </>
+          }
+          onClose={() => setActive(null)}
+        >
             <div className="sheet-body factory-sheet">
               <p className="muted">{active.description}</p>
               <label className="factory-scope-label" htmlFor="factory-scope">
@@ -117,8 +110,7 @@ export function FactoryBar({
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+        </Sheet>
       )}
     </>
   );
