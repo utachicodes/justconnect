@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Relay `GET /rooms` now fails closed: it answers 404 unless `ADMIN_TOKEN` is
+  configured (previously it was open to anyone by default, leaking environment
+  names, platforms and activity), and the bearer token is compared in constant
+  time. Set `ADMIN_TOKEN` to keep using the endpoint.
+
 ### Added
 
 - Restore archived sessions from the web sidebar: new `session.restore`

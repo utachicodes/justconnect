@@ -144,7 +144,7 @@ VITE_RELAY_URL=wss://relay.example.com/ws bun run --cwd apps/web build
 justconnect --relay wss://relay.example.com/ws --adapter opencode
 ```
 
-`GET /health` is public. `GET /rooms` requires `ADMIN_TOKEN` when it is set. Pairing codes, bridge tokens, and viewer tokens are random 192-bit values, shortened to six digits for typing and limited by expiry. The relay never stores agent credentials.
+`GET /health` is public. `GET /rooms` is disabled (404) unless `ADMIN_TOKEN` is set; when set, it requires `Authorization: Bearer <ADMIN_TOKEN>`, because it lists environment names, platforms and activity. Pairing codes, bridge tokens, and viewer tokens are random 192-bit values, shortened to six digits for typing and limited by expiry. The relay never stores agent credentials.
 
 For multiple relay instances, replace the in-memory `RoomRegistry` with a Redis-backed implementation using the same interface. See [`deploy/README.md`](deploy/README.md) for the VPS and Vercel setup.
 

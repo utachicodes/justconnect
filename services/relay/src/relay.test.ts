@@ -218,6 +218,43 @@ describe("relay WebSocket flow", () => {
   });
 
 
+  describe("GET /rooms", () => {
+    async function rooms(adminToken: string | undefined, authorization?: string): Promise<number> {
+      const relay = createRelay({
+        port: 0,
+        host: "127.0.0.1",
+        codeTTLms: 60_000,
+        resumeGraceMs: 60_000,
+        maxReplay: 100,
+        maxViewers: 4,
+        ...(adminToken ? { adminToken } : {}),
+      });
+      instances.push(relay);
+      await relay.listen();
+      const address = relay.server.address();
+      if (!address || typeof address === "string") throw new Error("No TCP address");
+      const res = await fetch(`http://127.0.0.1:${address.port}/rooms`, {
+        headers: authorization ? { authorization } : {},
+      });
+      return res.status;
+    }
+
+    it("is not served when no admin token is configured", async () => {
+      expect(await rooms(undefined)).toBe(404);
+      expect(await rooms(undefined, "Bearer ")).toBe(404);
+    });
+
+    it("rejects a missing or wrong token", async () => {
+      expect(await rooms("s3cret")).toBe(401);
+      expect(await rooms("s3cret", "Bearer wrong")).toBe(401);
+      expect(await rooms("s3cret", "s3cret")).toBe(401);
+    });
+
+    it("serves the list with the correct token", async () => {
+      expect(await rooms("s3cret", "Bearer s3cret")).toBe(200);
+    });
+  });
+
   it("rejects an invalid bridge token without taking the relay down", async () => {
     const relay = createRelay({
       port: 0,

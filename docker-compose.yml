@@ -6,6 +6,6 @@ services:
     environment:
       PORT: 8787
       HOST: 0.0.0.0
-      # ADMIN_TOKEN: set-a-long-random-value
+      # ADMIN_TOKEN: set-a-long-random-value  # enables GET /rooms (404 otherwise)
       PAIRING_CODE_TTL_MS: 900000
     restart: unless-stopped

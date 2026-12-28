@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import express, { type Express } from "express";
 import { WebSocket, WebSocketServer } from "ws";
@@ -29,6 +30,12 @@ import {
   type WhatsAppCommand,
   type WhatsAppInboundMessage,
 } from "./whatsapp.js";
+
+/** Constant-time check of an `Authorization: Bearer <token>` header. */
+function bearerMatches(header: string | undefined, token: string): boolean {
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(header ?? ""), digest(`Bearer ${token}`));
+}
 
 export interface WhatsAppOptions {
   verifyToken: string;
@@ -100,7 +107,12 @@ export function createRelay(options: RelayOptions): RelayInstance {
   });
 
   app.get("/rooms", (req, res) => {
-    if (options.adminToken && req.header("authorization") !== `Bearer ${options.adminToken}`) {
+    // Fail closed: without a configured admin token the route does not exist.
+    if (!options.adminToken) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    if (!bearerMatches(req.header("authorization"), options.adminToken)) {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
