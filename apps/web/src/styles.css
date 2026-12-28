@@ -603,6 +603,12 @@ code, pre { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
   color: var(--faint); font-size: 12px; font-weight: 500; cursor: pointer;
 }
 .dictation-lang:hover { background: var(--surface-2); }
+.reply-lang { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--faint); }
+.reply-lang select, .reply-lang-other {
+  min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: inherit; font: inherit; font-size: 12px;
+}
+.reply-lang-other { width: 170px; color: var(--faint); }
 .dictation-status { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--faint); }
 .dictation-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); animation: dictation-pulse 1.2s ease-in-out infinite; }
 .dictation-error { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--danger); }

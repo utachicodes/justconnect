@@ -25,10 +25,13 @@ export function FactoryBar({
   jc,
   model,
   provider,
+  language,
 }: {
   jc: JustConnect;
   model?: string;
   provider?: string;
+  /** Composer's reply-language hint. Required: sending without it clears it on OpenCode v2. */
+  language: string | undefined;
 }) {
   const [active, setActive] = useState<FactoryCommand | null>(null);
   const [scopeID, setScopeID] = useState<string>(
@@ -46,7 +49,7 @@ export function FactoryBar({
     const prompt = buildFactoryPrompt(active.id, scopeID);
     setActive(null);
     if (!prompt) return;
-    void jc.sendMessage(prompt, [], model, provider);
+    void jc.sendMessage(prompt, [], model, provider, language);
   };
 
   const preview = active ? buildFactoryPrompt(active.id, scopeID) : undefined;
