@@ -401,6 +401,9 @@ export function createRelay(options: RelayOptions): RelayInstance {
         break;
       }
       case "result": {
+        if (!isObject(raw.result) || typeof (raw.result as Record<string, unknown>).id !== "string") {
+          return error(client.ws, "Malformed result.");
+        }
         const key = ownerKey(room.id, raw.result.id);
         const owner = commandOwners.get(key);
         // Results are correlated by id and returned only to the viewer that
@@ -433,6 +436,9 @@ export function createRelay(options: RelayOptions): RelayInstance {
     if (!room) return error(client.ws, "Viewer is not paired.");
     switch (raw.t) {
       case "command": {
+        if (!isObject(raw.command) || typeof (raw.command as Record<string, unknown>).id !== "string") {
+          return error(client.ws, "Malformed command.");
+        }
         if (!sendCommandToBridge(room, client.token!, raw.command)) {
           return send(client.ws, {
             t: "result",
@@ -486,10 +492,11 @@ export function createRelay(options: RelayOptions): RelayInstance {
     });
 
     ws.on("message", (data) => {
-      const envelope = parseEnvelope(data.toString());
-      if (!envelope) return error(ws, "Malformed message.");
+      try {
+        const envelope = parseEnvelope(data.toString());
+        if (!envelope) return error(ws, "Malformed message.");
 
-      if (client.role === null) {
+        if (client.role === null) {
         if (envelope.t === "bridge.hello") {
           let room;
           try {
@@ -535,9 +542,9 @@ export function createRelay(options: RelayOptions): RelayInstance {
           return;
         }
         return error(ws, "Send bridge.hello, pair, or resume first.");
-      }
+        }
 
-      if (client.role === "bridge") {
+        if (client.role === "bridge") {
         if (envelope.t === "bridge.hello") {
           // A live bridge re-announces itself to extend its pairing code.
           try {
@@ -551,10 +558,13 @@ export function createRelay(options: RelayOptions): RelayInstance {
           return;
         }
         handleBridge(client, envelope as BridgeToRelay);
-      } else if (client.role === "viewer") {
+        } else if (client.role === "viewer") {
         if (envelope.t !== "pair" && envelope.t !== "resume") {
           handleViewer(client, envelope as ViewerToRelay);
         }
+        }
+      } catch {
+        error(ws, "Internal relay error.");
       }
     });
 
