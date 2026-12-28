@@ -810,8 +810,11 @@ export class OpenCodeAdapter implements Adapter {
         instruction ? { method: "PUT", body: { value: instruction } } : { method: "DELETE" },
       );
     } catch (cause) {
+      // A 404 while clearing just means the server has no such endpoint. Any
+      // other failure leaves the old language in force, so say so.
+      const harmless = !instruction && String(cause).endsWith("HTTP 404");
       this.ctx?.log(
-        instruction ? "warn" : "debug",
+        harmless ? "debug" : "warn",
         "Could not update the reply language on this OpenCode server",
         String(cause),
       );

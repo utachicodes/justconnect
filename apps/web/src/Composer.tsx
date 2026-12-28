@@ -134,7 +134,7 @@ export function Composer({
 
   return (
     <div className="composer-wrap">
-      <FactoryBar jc={jc} model={model} provider={provider} />
+      <FactoryBar jc={jc} model={model} provider={provider} language={replyTag} />
       <div className="dictation-row">
         <label className="reply-lang">
           Reply in

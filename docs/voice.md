@@ -29,7 +29,9 @@ takes a BCP-47 code such as `ff` or `pt-BR`. The choice is stored per device.
 The OpenCode adapter passes it as an instruction and leaves your message
 untouched. On OpenCode v1 it is the message's `system` field. On v2 it is the
 session instruction entry `justconnect.reply-language`, replaced or removed on
-each send, so it follows whoever sent last. That v2 endpoint is experimental;
+each send, so it follows whoever sent last. A send with no hint
+(for example a WhatsApp message, which has no picker) removes it, and until
+then it also applies to turns typed directly into that OpenCode session. That v2 endpoint is experimental;
 if a server lacks it, the message is still sent and the bridge logs a warning.
 The CLI adapter ignores the hint. Output quality in any language depends on
 the model; Wolof, Hausa and Bambara replies have not been reviewed by native
