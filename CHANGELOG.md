@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Reply-language picker in the composer (Auto, English, French, Wolof, Hausa,
+  Bambara, or a typed BCP-47 code), remembered per device and independent of
+  the dictation language. The OpenCode adapter now turns the hint into an
+  agent instruction (v1: `system`; v2: a per-session instruction entry, an
+  experimental OpenCode endpoint) without rewriting your message. How well the
+  agent writes a given language depends on the model.
 - Restore archived sessions from the web sidebar: new `session.restore`
   protocol command and `Session.archivedAt` flag. Archiving now keeps the
   session in the list (flagged) instead of removing it, and the sidebar

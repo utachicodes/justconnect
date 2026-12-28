@@ -1,5 +1,6 @@
 import {
   createBackoff,
+  replyLanguageInstruction,
   sleep,
   type Adapter,
   type AdapterContext,
@@ -57,6 +58,9 @@ export interface OpenCodeAdapterOptions {
 }
 
 type API = "v1" | "v2";
+
+/** v2 instruction entry this adapter owns on each session. */
+const LANGUAGE_ENTRY = "justconnect.reply-language";
 
 /**
  * Adapter for the OpenCode server (`opencode serve`). Speaks both API
@@ -734,10 +738,10 @@ export class OpenCodeAdapter implements Adapter {
   }
 
   async sendMessage(input: SendInput): Promise<Message> {
-    if (input.language) {
-      // No instruction channel on the OpenCode prompt/message wire paths
-      // used here yet: accept the hint, say so, never rewrite user text.
-      this.ctx?.log("warn", "OpenCode adapter ignores the reply-language hint.");
+    // The hint travels as an instruction; the user's text is never rewritten.
+    const instruction = replyLanguageInstruction(input.language);
+    if (input.language && !instruction) {
+      this.ctx?.log("warn", "Ignored a malformed reply-language hint.");
     }
     if (this.api === "v2") {
       if (input.model && input.provider) {
@@ -746,6 +750,7 @@ export class OpenCodeAdapter implements Adapter {
           body: { model: { id: input.model, providerID: input.provider } },
         });
       }
+      await this.applyReplyLanguage(input.sessionID, instruction);
       const files = input.attachments.map((attachment) => ({
         uri: attachment.url,
         ...(attachment.filename ? { name: attachment.filename } : {}),
@@ -786,10 +791,31 @@ export class OpenCodeAdapter implements Adapter {
       : undefined;
     const result = await this.request<Wire>(`/session/${encodeURIComponent(input.sessionID)}/message`, {
       method: "POST",
-      body: { parts, ...(model ? { model } : {}) },
+      body: { parts, ...(model ? { model } : {}), ...(instruction ? { system: instruction } : {}) },
       ...(input.directory ? { directory: input.directory } : {}),
     });
     return toMessage(result);
+  }
+
+  /**
+   * v2 keeps instructions on the session, so choosing no language has to remove
+   * the entry (a no-op when there is none). A server without the experimental
+   * endpoint must still get the message.
+   */
+  private async applyReplyLanguage(sessionID: string, instruction: string | undefined): Promise<void> {
+    const path = `/experimental/session/${encodeURIComponent(sessionID)}/instructions/entries/${LANGUAGE_ENTRY}`;
+    try {
+      await this.request(
+        path,
+        instruction ? { method: "PUT", body: { value: instruction } } : { method: "DELETE" },
+      );
+    } catch (cause) {
+      this.ctx?.log(
+        instruction ? "warn" : "debug",
+        "Could not update the reply language on this OpenCode server",
+        String(cause),
+      );
+    }
   }
 
   async abort(sessionID: string): Promise<void> {

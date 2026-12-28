@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DICTATION_LANGUAGES,
+  REPLY_LANGUAGES,
   appendFinal,
   messageLanguageTag,
+  replyLanguageTag,
   withInterim,
   type FilePart,
 } from "@justconnect/core";
@@ -12,6 +14,20 @@ import { useDictation } from "./useDictation.js";
 import type { JustConnect } from "./useJustConnect.js";
 
 const DICTATION_LANG_KEY = "justconnect.dictationLang";
+const REPLY_LANG_KEY = "justconnect.replyLang";
+const REPLY_LANG_OTHER_KEY = "justconnect.replyLangOther";
+
+/**
+ * The stored choice. Before the picker existed, the dictation language doubled
+ * as the reply hint, so it seeds the first value.
+ */
+function initialReplyLang(): string {
+  const stored = localStorage.getItem(REPLY_LANG_KEY);
+  if (stored !== null) return REPLY_LANGUAGES.some((lang) => lang.id === stored) ? stored : "auto";
+  const tag = messageLanguageTag(localStorage.getItem(DICTATION_LANG_KEY) ?? "");
+  if (!tag) return "auto";
+  return REPLY_LANGUAGES.some((lang) => lang.id === tag) ? tag : "auto";
+}
 
 function toDataURL(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -83,11 +99,20 @@ export function Composer({
   };
   const dictationLanguage = DICTATION_LANGUAGES.find((lang) => lang.id === dictationLang);
 
+  const [replyLang, setReplyLang] = useState(initialReplyLang);
+  const [replyOther, setReplyOther] = useState(() => localStorage.getItem(REPLY_LANG_OTHER_KEY) ?? "");
+  const replyTag = replyLanguageTag(replyLang, replyOther);
+  // Persist the seeded value too, so a later dictation change can't move it.
+  useEffect(() => {
+    localStorage.setItem(REPLY_LANG_KEY, replyLang);
+    localStorage.setItem(REPLY_LANG_OTHER_KEY, replyOther);
+  }, [replyLang, replyOther]);
+
   const send = () => {
     dictation.stop();
     const trimmed = text.trim();
     if (!trimmed && attachments.length === 0) return;
-    void jc.sendMessage(trimmed, attachments, model, provider, messageLanguageTag(dictationLang));
+    void jc.sendMessage(trimmed, attachments, model, provider, replyTag);
     setText("");
     setAttachments([]);
     if (inputRef.current) inputRef.current.style.height = "auto";
@@ -110,37 +135,67 @@ export function Composer({
   return (
     <div className="composer-wrap">
       <FactoryBar jc={jc} model={model} provider={provider} />
-      {dictation.supported && (
-        <div className="dictation-row">
-          <button
-            type="button"
-            className="dictation-lang"
-            onClick={cycleDictationLang}
-            aria-label={`Dictation language: ${dictationLanguage?.label}. Tap to change.`}
-            title="Dictation language"
-          >
-            <Icon name="mic" size={13} /> {dictationLanguage?.label}
-          </button>
-          {dictation.listening && (
-            <span className="dictation-status" role="status">
-              <span className="dictation-dot" aria-hidden="true" /> Listening… tap the mic to stop
-            </span>
-          )}
-          {dictation.error && (
-            <span className="dictation-error" role="alert">
-              {dictation.error}
-              <button
-                type="button"
-                className="icon-button small"
-                aria-label="Dismiss dictation error"
-                onClick={() => dictation.setError("")}
-              >
-                <Icon name="x" size={12} />
-              </button>
-            </span>
-          )}
-        </div>
-      )}
+      <div className="dictation-row">
+        <label className="reply-lang">
+          Reply in
+          <select value={replyLang} onChange={(event) => setReplyLang(event.target.value)}>
+            {REPLY_LANGUAGES.map((lang) => (
+              <option key={lang.id} value={lang.id}>
+                {lang.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {replyLang === "other" && (
+          <>
+            <input
+              className="reply-lang-other"
+              aria-label="Reply language code"
+              placeholder="Code, e.g. ff or pt-BR"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={replyOther}
+              onChange={(event) => setReplyOther(event.target.value)}
+            />
+            {replyOther.trim() !== "" && !replyTag && (
+              <span className="dictation-error" role="alert">
+                Not a language code, so no language is sent.
+              </span>
+            )}
+          </>
+        )}
+        {dictation.supported && (
+          <>
+            <button
+              type="button"
+              className="dictation-lang"
+              onClick={cycleDictationLang}
+              aria-label={`Dictation language: ${dictationLanguage?.label}. Tap to change.`}
+              title="Dictation language"
+            >
+              <Icon name="mic" size={13} /> {dictationLanguage?.label}
+            </button>
+            {dictation.listening && (
+              <span className="dictation-status" role="status">
+                <span className="dictation-dot" aria-hidden="true" /> Listening… tap the mic to stop
+              </span>
+            )}
+            {dictation.error && (
+              <span className="dictation-error" role="alert">
+                {dictation.error}
+                <button
+                  type="button"
+                  className="icon-button small"
+                  aria-label="Dismiss dictation error"
+                  onClick={() => dictation.setError("")}
+                >
+                  <Icon name="x" size={12} />
+                </button>
+              </span>
+            )}
+          </>
+        )}
+      </div>
       {attachments.length > 0 && (
         <div className="attachment-row">
           {attachments.map((attachment) => (

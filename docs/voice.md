@@ -20,7 +20,25 @@ mic + "Listening…" status show the mic is on; tap again (or send) to stop.
 - Errors are human sentences: permission denied, no speech heard, network
   needed, language unsupported. Dismiss with the ×.
 
+## Reply language
+
+The **Reply in** picker is separate from the dictation language: you can
+dictate in French and ask for answers in Wolof. "Auto" sends no hint. "Other"
+takes a BCP-47 code such as `ff` or `pt-BR`. The choice is stored per device.
+
+The OpenCode adapter passes it as an instruction and leaves your message
+untouched. On OpenCode v1 it is the message's `system` field. On v2 it is the
+session instruction entry `justconnect.reply-language`, replaced or removed on
+each send, so it follows whoever sent last. That v2 endpoint is experimental;
+if a server lacks it, the message is still sent and the bridge logs a warning.
+The CLI adapter ignores the hint. Output quality in any language depends on
+the model; Wolof, Hausa and Bambara replies have not been reviewed by native
+speakers.
+
 ## Code shape
+
+- `packages/core/src/language.ts` — picker entries, tag validation and the
+  instruction text (unit-tested).
 
 - `packages/core/src/dictation.ts` — pure segment joining/interim preview
   + language resolution (unit-tested, no browser APIs).
